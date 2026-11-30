@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {HttpError,csrfToken,validCSRF,requireSameOrigin,publicSession,safeJSON} from './security.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const sessionHeaders=res=>{res.set('Cache-Control','no-store');res.set('Referrer-Policy','no-referrer');};
-export function createApp({config,repo,authentication,authHandler,calendar,sheets,streamIntervalMs=2000}){
+export function createApp({config,repo,authentication,authHandler,calendar,sheets,send,streamIntervalMs=2000}){
  const app=express();app.disable('x-powered-by');if(config.production)app.set('trust proxy',1);
  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],fontSrc:["'self'"],imgSrc:["'self'",'data:','blob:'],connectSrc:["'self'"],mediaSrc:["'self'"],frameSrc:["'self'",'about:','blob:'],frameAncestors:["'none'"],objectSrc:["'none'"],baseUri:["'none'"],formAction:["'self'"],upgradeInsecureRequests:config.production?[]:null}},referrerPolicy:{policy:'no-referrer'}}));
  app.use((req,res,next)=>{req.requestId=randomUUID();res.set('X-Request-ID',req.requestId);next();});
@@ -27,6 +27,18 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
  const mutation=(req,_res,next)=>{if(!validCSRF(config.authSecret,req.auth.session.id,req.get('X-CSRF-Token')))return next(new HttpError(403,'Refresh this page before making changes.','csrf_rejected'));next();};
  const owner=async(req,_res,next)=>{try{if(!await repo.isOwner(req.auth.user.id))throw new HttpError(403,'This area belongs to the dashboard owner.','owner_only');next();}catch(error){next(error);}};
  app.get('/',async(req,res,next)=>{try{sessionHeaders(res);if(!authentication)return res.status(503).type('html').send(await renderAccess(false));const value=await authentication.getSession(req);if(!value||!await repo.checkSession(value.user.id,value.session.id))return res.redirect(303,'/login');const bootstrap=await repo.bootstrap(value.user);const template=await readFile(path.join(here,'dashboard.html'),'utf8');const payload={...bootstrap,user:publicSession(value,bootstrap.isOwner),csrf:csrfToken(config.authSecret,value.session.id)};res.type('html').send(template.replace('<!-- WORKSPACE_BOOTSTRAP -->','<script id="workspaceBootstrap" type="application/json">'+safeJSON(payload)+'</script>'));}catch(error){if(error.status===403)return res.redirect(303,'/join');next(error);}});
+ app.get('/receive',async(_req,res)=>{sessionHeaders(res);res.type('html').send(await readFile(path.join(here,'receive.html'),'utf8'));});
+ const sharedLimit=rateLimit({windowMs:60_000,limit:30,standardHeaders:'draft-8',legacyHeaders:false});
+ app.post('/api/send/shared',sharedLimit,async(req,res)=>{sessionHeaders(res);res.json({item:await send.shared(req.body?.token)});});
+ app.post('/api/send/shared/download',sharedLimit,express.urlencoded({extended:false,limit:'1kb'}),async(req,res)=>{sessionHeaders(res);await send.download({token:req.body?.token,request:req,response:res});});
+ app.get('/api/send',session,owner,async(req,res)=>res.json({items:await send.list(req.auth.user.id)}));
+ app.post('/api/send/text',session,mutation,owner,async(req,res)=>res.status(201).json({item:await send.createText(req.auth.user.id,req.body)}));
+ app.post('/api/send/uploads',session,mutation,owner,async(req,res)=>res.status(201).json({item:await send.startFile(req.auth.user.id,req.body)}));
+ app.post('/api/send/uploads/:id',session,mutation,owner,async(req,res)=>res.json({item:await send.upload(req.auth.user.id,req.params.id,req)}));
+ app.get('/api/send/:id/download',session,owner,async(req,res)=>send.download({userId:req.auth.user.id,id:req.params.id,request:req,response:res}));
+ app.post('/api/send/:id/share',session,mutation,owner,async(req,res)=>{const link=await send.share(req.auth.user.id,req.params.id,req.body?.hours);res.json({url:config.origin+'/receive#'+link.token,expiresAt:link.expiresAt});});
+ app.delete('/api/send/:id/share',session,mutation,owner,async(req,res)=>{await send.revoke(req.auth.user.id,req.params.id);res.sendStatus(204);});
+ app.delete('/api/send/:id',session,mutation,owner,async(req,res)=>{await send.archive(req.auth.user.id,req.params.id);res.sendStatus(204);});
  app.get('/api/session',session,async(req,res)=>res.json({user:publicSession(req.auth,await repo.isOwner(req.auth.user.id)),csrf:csrfToken(config.authSecret,req.auth.session.id)}));
  app.get('/api/bootstrap',session,async(req,res)=>res.json(await repo.bootstrap(req.auth.user)));
  app.post('/api/activity',session,mutation,async(req,res)=>{await repo.checkSession(req.auth.user.id,req.auth.session.id,true);res.sendStatus(204);});
@@ -61,7 +73,7 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
   const tick=async()=>{if(closed||busy)return;busy=true;try{const current=await authentication.getSession(req);if(!current||!await repo.checkSession(current.user.id,current.session.id)){send('locked',{});return close();}const state=await repo.bootstrap(current.user);const fingerprint=JSON.stringify({personal:state.personal?.version,teams:state.teams.map(team=>[team.id,team.version,team.role])});if(last&&last!==fingerprint)send('changed',{});else res.write(': heartbeat\n\n');last=fingerprint;}catch(error){send(error.status===403?'locked':'unavailable',{});close();}finally{busy=false;}};
   send('connected',{});await tick();if(!closed)timer=setInterval(tick,streamIntervalMs);
  });
- const assets=new Set(['styles.css','background.js','cloud.css','data.js','app.js','dropdowns.js','apple-calendar.js','polish.js','overview.js','teams.js','seamless.js','cloud.js','cloud-backup.js','merge.js','access.js','join.js','logo.png','logo-orange.png','logo-orange-v2.png','logo-dark-gold.png','logo-blue.png','favicon.svg','MANROPE-LICENSE.txt','THAI-LICENSE.txt']);
+ const assets=new Set(['send.js','receive.js','styles.css','background.js','cloud.css','data.js','app.js','dropdowns.js','apple-calendar.js','polish.js','overview.js','teams.js','seamless.js','cloud.js','cloud-backup.js','merge.js','access.js','join.js','logo.png','logo-orange.png','logo-orange-v2.png','logo-dark-gold.png','logo-blue.png','favicon.svg','MANROPE-LICENSE.txt','THAI-LICENSE.txt']);
  app.get('/assets/fonts/:file',(req,res,next)=>{if(!/^[a-z0-9-]+\.woff2$/.test(req.params.file))return next();res.set('Cache-Control','public,max-age=31536000,immutable').sendFile(path.join(here,'../public/fonts',req.params.file));});
  app.get('/:file',(req,res,next)=>{if(!assets.has(req.params.file))return next();res.set('Cache-Control','public,max-age=300').sendFile(path.join(here,'../public',req.params.file));});
  app.use((_req,res)=>res.status(404).json({error:'Not found'}));
