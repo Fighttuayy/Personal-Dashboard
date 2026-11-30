@@ -150,6 +150,9 @@ body:has(#displayView:fullscreen) #viewStage>:not(#displayView){visibility:hidde
 .send-item-actions a{text-decoration:none}
 .send-remove{background:none;border:0;color:var(--muted);font-size:12px;min-height:42px;margin-left:auto}
 .send-empty{padding:15px 24px 30px;color:var(--muted);font-size:13px}
+@media(min-width:651px){
+ aside nav{min-height:0;flex:1;overflow-y:auto;scrollbar-width:thin}
+}
 #sendShareDialog>p{color:var(--muted);line-height:1.7;font-size:13px}
 #sendShareDialog>label,#sendLinkResult>label{display:block;margin:16px 0}
 #sendShareDialog .primary{margin-top:10px}
