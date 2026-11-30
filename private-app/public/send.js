@@ -27,7 +27,12 @@ function renderSendItems(){
 async function loadSendItems(){
  if(sendState.loading||!cloud.base.isOwner)return;
  sendState.loading=true;
- try{const result=await cloudRequest('/api/send');sendState.items=result.items;renderSendItems();}
+ try{
+  const result=await cloudRequest('/api/send');
+  if(JSON.stringify(result.items)!==JSON.stringify(sendState.items)){
+   sendState.items=result.items;renderSendItems();
+  }
+ }
  catch(error){$('sendMessage').textContent=error.message;}
  finally{sendState.loading=false;}
 }
@@ -134,6 +139,7 @@ $('sendCopyLink').onclick=async()=>{
  catch{$('sendLink').select();$('sendShareStatus').textContent='Select and copy this link.';}
 };
 const renderBeforeSend=render;
+renderSendItems();
 let wasSend=false;
 render=function(){
  renderBeforeSend();const active=view==='send'&&cloud.base.isOwner;
