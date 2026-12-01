@@ -208,6 +208,7 @@ function openEditor(id) {
  editing = id || null;
  const task = state.tasks.find(t => t.id === id);
  $('taskForm').reset();
+ setReminderFields($('taskReminder'),task?.reminder);
  $('taskMilestones').replaceChildren();
  for(const milestone of task?.milestones||[]) addTaskMilestone(milestone);
  $('addTaskMilestone').disabled=$('taskMilestones').children.length>=MAX_TASK_MILESTONES;
@@ -231,6 +232,7 @@ function addTaskMilestone(milestone={}) {
  name.value=milestone.name||'';
  due.value=milestone.due||'';
  name.oninput=()=>name.setCustomValidity('');
+ const reminder=document.createElement('div');reminder.className='reminder-fields';row.append(reminder);setReminderFields(reminder,milestone.reminder);
  row.querySelector('button').onclick=()=>{
   row.remove();
   $('addTaskMilestone').disabled=false;
@@ -260,7 +262,8 @@ $('taskForm').addEventListener('submit', event => {
    label.reportValidity();
    return;
   }
-  milestones.push({id:row.dataset.milestoneId,name:label.value.trim(),due:due.value});
+  const reminder=readReminderFields(row.querySelector('.reminder-fields'));
+  milestones.push({id:row.dataset.milestoneId,name:label.value.trim(),due:due.value,...(reminder?{reminder}:{})});
  }
  const partial = previous && previous.paid > 0 && previous.paid < previous.amount ? previous.paid : 0;
  const fullyPaid = $('paid').checked && amount > 0;
@@ -277,6 +280,8 @@ $('taskForm').addEventListener('submit', event => {
   amount, paid, paidDate:fullyPaid ? $('paidDate').value : partial ? previous.paidDate : '',
   notes:$('notes').value
  };
+ const reminder=readReminderFields($('taskReminder'));
+ if(reminder)task.reminder=reminder;else delete task.reminder;
  if(milestones.length)task.milestones=milestones;
  else delete task.milestones;
  if (editing) state.tasks = state.tasks.map(t => t.id === editing ? task : t);

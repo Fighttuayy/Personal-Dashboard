@@ -18,7 +18,8 @@ export function approvedIdentity({user,source},ownerEmail,allowed){return source
 export function calendarEvent(task,detail='generic'){
  const key=task.milestoneId?JSON.stringify([task.id,task.milestoneId]):String(task.id);
  const summary=detail==='titles'?String(task.name).slice(0,150):task.milestoneId?'Work milestone':'Work deadline';
- return {id:'f'+digest(key).slice(0,40),summary,start:{date:task.due},end:{date:nextDate(task.due)},transparency:'transparent',extendedProperties:{private:{fortor:'dashboard-v2'}}};
+ const timing=task.reminder?{start:{dateTime:task.due+'T'+task.reminder.time+':00+07:00'},end:{dateTime:new Date(Date.parse(task.due+'T'+task.reminder.time+':00+07:00')+1800000).toISOString()},reminders:{useDefault:false,overrides:[{method:'popup',minutes:task.reminder.minutes}]}}:{start:{date:task.due},end:{date:nextDate(task.due)},reminders:{useDefault:false,overrides:[]}};
+ return {id:'f'+digest(key).slice(0,40),summary,...timing,transparency:'transparent',extendedProperties:{private:{fortor:'dashboard-v2'}}};
 }
 function nextDate(value){const date=new Date(value+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+1);return date.toISOString().slice(0,10);}
 export const SHEETS_SCOPE='https://www.googleapis.com/auth/drive.file';

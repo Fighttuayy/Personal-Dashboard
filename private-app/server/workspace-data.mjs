@@ -19,10 +19,16 @@ function workspaceTimestamp(value){if(value==null)return new Date().toISOString(
 function workspaceAmount(value){if(!['number','string'].includes(typeof value)||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e12)throw Error('A payment amount is invalid.');return Number(value);}
 function workspaceUnique(items){const ids=new Set();for(const item of items){if(ids.has(item.id))throw Error('This backup contains duplicate record IDs.');ids.add(item.id);}return items;}
 function workspaceLink(value){try{const url=new URL(value);if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error();return url.href;}catch(e){throw Error('A team link is invalid. Use an http or https URL.');}}
+function workspaceReminder(value){
+ if(value==null)return undefined;
+ if(typeof value!=='object'||Array.isArray(value)||typeof value.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)||![0,30,60,1440,2880,10080].includes(value.minutes))throw Error('A reminder is invalid.');
+ return {time:value.time,minutes:value.minutes,...(value.acknowledgedAt?{acknowledgedAt:workspaceTimestamp(value.acknowledgedAt)}:{})};
+}
+function reminderInstant(entry){return entry.reminder?Date.parse(entry.due+'T'+entry.reminder.time+':00+07:00')-entry.reminder.minutes*60000:null;}
 const MAX_TASK_MILESTONES=50;
 function taskCalendarEntries(task){
  return [task,...(task.milestones||[]).map(milestone=>({
-  ...task, due:milestone.due, name:milestone.name+' · '+task.name, milestoneId:milestone.id
+  ...task, due:milestone.due, name:milestone.name+' · '+task.name, milestoneId:milestone.id,reminder:milestone.reminder
  }))];
 }
 function normalizeWorkspace(raw){
@@ -38,9 +44,10 @@ function normalizeWorkspace(raw){
   if(paid>amount)throw Error('A received amount exceeds the project value.');
   const task={id:workspaceId(t.id),name:workspaceText(t.name,150,true),client:workspaceText(t.client,100),category,due:workspaceDate(t.due),status:workspaceStatus(t.status),amount,paid,paidDate:workspaceDate(t.paidDate,true),notes:workspaceText(t.notes,100000)};
   if(paid>0&&!task.paidDate)throw Error('A paid task is missing its payment date.');
+  if(t.reminder!=null)task.reminder=workspaceReminder(t.reminder);
   if(t.previousStatus!=null)task.previousStatus=workspaceStatus(t.previousStatus);
   const milestones=workspaceUnique(workspaceList(t.milestones,MAX_TASK_MILESTONES).map(item=>({
-   id:workspaceId(item?.id),name:workspaceText(item?.name,100,true).trim(),due:workspaceDate(item?.due)
+   id:workspaceId(item?.id),name:workspaceText(item?.name,100,true).trim(),due:workspaceDate(item?.due),...(item?.reminder==null?{}:{reminder:workspaceReminder(item.reminder)})
   })));
   if(milestones.length)task.milestones=milestones;
   return task;
@@ -59,4 +66,4 @@ function normalizeWorkspace(raw){
  return result;
 }
 
-export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries};
+export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries,reminderInstant};

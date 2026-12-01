@@ -4,7 +4,18 @@ function foldCalendarLine(line){const encoder=new TextEncoder();let part='',byte
 function validCalendarDate(value){if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const d=new Date(value+'T12:00:00');return !Number.isNaN(d.getTime())&&iso(d)===value;}
 function buildAppleCalendar(tasks,labels,stamp=new Date()){
  const utc=stamp.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z'),lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fortor//Deadlines//EN','CALSCALE:GREGORIAN','X-WR-CALNAME:Fortor — Deadlines'];
- for(const t of tasks.flatMap(taskCalendarEntries)){if(!validCalendarDate(t.due))continue;const d=new Date(t.due+'T12:00:00');d.setDate(d.getDate()+1);const end=iso(d).replace(/-/g,'');lines.push('BEGIN:VEVENT','UID:'+calendarText(encodeURIComponent(t.milestoneId ? JSON.stringify([t.id,t.milestoneId]) : t.id))+'@fortor.local','DTSTAMP:'+utc,'DTSTART;VALUE=DATE:'+t.due.replace(/-/g,''),'DTEND;VALUE=DATE:'+end,'SUMMARY:'+calendarText((t.status==='เสร็จแล้ว'?'[Done] ':'')+t.name),'DESCRIPTION:'+calendarText('Type: '+(labels[t.category]||'Unassigned')+'\nStatus: '+(statusLabels[t.status]||t.status)),'TRANSP:TRANSPARENT','STATUS:CONFIRMED','END:VEVENT');}
+ for(const t of tasks.flatMap(taskCalendarEntries)){
+  if(!validCalendarDate(t.due))continue;
+  const d=new Date(t.due+'T12:00:00');d.setDate(d.getDate()+1);
+  const start=t.reminder?Date.parse(t.due+'T'+t.reminder.time+':00+07:00'):null;
+  const format=value=>new Date(value).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  lines.push('BEGIN:VEVENT','UID:'+calendarText(encodeURIComponent(t.milestoneId ? JSON.stringify([t.id,t.milestoneId]) : t.id))+'@fortor.local','DTSTAMP:'+utc);
+  if(start!==null)lines.push('DTSTART:'+format(start),'DTEND:'+format(start+1800000));
+  else lines.push('DTSTART;VALUE=DATE:'+t.due.replace(/-/g,''),'DTEND;VALUE=DATE:'+iso(d).replace(/-/g,''));
+  lines.push('SUMMARY:'+calendarText((t.status==='เสร็จแล้ว'?'[Done] ':'')+t.name),'DESCRIPTION:'+calendarText('Type: '+(labels[t.category]||'Unassigned')+'\nStatus: '+(statusLabels[t.status]||t.status)),'TRANSP:TRANSPARENT','STATUS:CONFIRMED');
+  if(t.reminder&&t.status!=='เสร็จแล้ว')lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Work reminder','TRIGGER:-PT'+t.reminder.minutes+'M','END:VALARM');
+  lines.push('END:VEVENT');
+ }
  lines.push('END:VCALENDAR');return lines.map(foldCalendarLine).join('\r\n')+'\r\n';
 }
 function selectedCalendarTasks(){return scopedTasks().filter(t=>!t.isMock&&($('calendarCompleted').checked||t.status!=='เสร็จแล้ว')&&validCalendarDate(t.due));}
