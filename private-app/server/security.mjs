@@ -1,5 +1,5 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {normalizeWorkspace,workspaceId} from './workspace-data.mjs';
+import {normalizeWorkspace,workspaceId,reminderInstant} from './workspace-data.mjs';
 export class HttpError extends Error{constructor(status,message,code='request_failed'){super(message);this.status=status;this.code=code;}}
 export const digest=value=>createHash('sha256').update(value).digest('hex');
 export const secretToken=()=>randomBytes(32).toString('base64url');
@@ -7,7 +7,7 @@ export function emailAddress(value){if(typeof value!=='string'||value.length>254
 export function versionNumber(value){if(!Number.isSafeInteger(value)||value<1)throw new HttpError(400,'A valid record version is required.');return value;}
 export function memberRole(value){if(!['viewer','editor'].includes(value))throw new HttpError(400,'Choose Viewer or Editor.');return value;}
 export function recordId(value){try{return workspaceId(value);}catch{throw new HttpError(400,'Invalid record ID.');}}
-export function personalData(value){const normalized=normalizeWorkspace({...value,teams:[]});return {tasks:normalized.tasks,notes:normalized.notes,categories:normalized.categories,theme:normalized.theme,dashboardMode:normalized.dashboardMode,categoryFilter:normalized.categoryFilter};}
+export function personalData(value){const normalized=normalizeWorkspace({...value,teams:[]});return {tasks:normalized.tasks,events:normalized.events,notes:normalized.notes,categories:normalized.categories,theme:normalized.theme,dashboardMode:normalized.dashboardMode,categoryFilter:normalized.categoryFilter};}
 export function teamData(value,id){const normalized=normalizeWorkspace({tasks:[],teams:[{...value,id}]});const team=normalized.teams[0];return {id:team.id,name:team.name,description:team.description,tasks:team.tasks,notes:team.notes,links:team.links,updatedAt:team.updatedAt};}
 export function safeJSON(value){return JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');}
 export function csrfToken(secret,sessionId){return createHmac('sha256',secret).update('csrf:'+sessionId).digest('base64url');}
@@ -16,10 +16,16 @@ export function requireSameOrigin(req,origin){if(req.headers.origin!==origin||re
 export function publicSession(session,isOwner){return {id:session.user.id,name:session.user.name,email:session.user.email,isOwner:Boolean(isOwner)};}
 export function approvedIdentity({user,source},ownerEmail,allowed){return source?.oauth?.providerId==='google'&&source.oauth.userInfo?.email_verified!==false&&user.emailVerified===true&&(user.email?.toLowerCase()===ownerEmail||allowed);}
 export function calendarEvent(task,detail='generic'){
- const key=task.milestoneId?JSON.stringify([task.id,task.milestoneId]):String(task.id);
- const summary=detail==='titles'?String(task.name).slice(0,150):task.milestoneId?'Work milestone':'Work deadline';
- const timing=task.reminder?{start:{dateTime:task.due+'T'+task.reminder.time+':00+07:00'},end:{dateTime:new Date(Date.parse(task.due+'T'+task.reminder.time+':00+07:00')+1800000).toISOString()},reminders:{useDefault:false,overrides:[{method:'popup',minutes:task.reminder.minutes}]}}:{start:{date:task.due},end:{date:nextDate(task.due)},reminders:{useDefault:false,overrides:[]}};
+ const key=task.kind==='personal'?JSON.stringify(['personal-event',task.id]):task.milestoneId?JSON.stringify([task.id,task.milestoneId]):String(task.id);
+ const summary=detail==='titles'?String(task.name).slice(0,150):task.kind==='personal'?'Personal event':task.milestoneId?'Work milestone':'Work deadline';
+ const eventTime=task.kind==='personal'?task.time:task.reminder?.time;
+ const timing=eventTime?{start:{dateTime:task.due+'T'+eventTime+':00+07:00'},end:{dateTime:new Date(Date.parse(task.due+'T'+eventTime+':00+07:00')+(task.kind==='personal'?task.duration*60000:1800000)).toISOString()},reminders:{useDefault:false,overrides:task.reminder?[{method:'popup',minutes:task.reminder.minutes}]:[]}}:{start:{date:task.due},end:{date:nextDate(task.due)},reminders:{useDefault:false,overrides:[]}};
  return {id:'f'+digest(key).slice(0,40),summary,...timing,transparency:'transparent',extendedProperties:{private:{fortor:'dashboard-v2'}}};
+}
+export function calendarReminderEvent(entry,detail='generic'){
+ if(entry.kind!=='personal'||entry.time||!entry.reminder)return null;
+ const alarm=reminderInstant(entry);
+ return {id:'f'+digest(JSON.stringify(['personal-alarm',entry.id])).slice(0,40),summary:detail==='titles'?'Reminder · '+entry.name:'Personal reminder',start:{dateTime:new Date(alarm).toISOString()},end:{dateTime:new Date(alarm+300000).toISOString()},transparency:'transparent',reminders:{useDefault:false,overrides:[{method:'popup',minutes:0}]},extendedProperties:{private:{fortor:'dashboard-v2'}}};
 }
 function nextDate(value){const date=new Date(value+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+1);return date.toISOString().slice(0,10);}
 export const SHEETS_SCOPE='https://www.googleapis.com/auth/drive.file';

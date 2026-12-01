@@ -1,4 +1,4 @@
-function emptyWorkspace(){return {schemaVersion:1,tasks:[],notes:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
+function emptyWorkspace(){return {schemaVersion:1,tasks:[],events:[],notes:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
 function workspaceDate(value,optional=false){
  if(optional&&(value===''||value==null))return '';
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('A deadline or payment date is invalid.');
@@ -31,6 +31,8 @@ function taskCalendarEntries(task){
   ...task, due:milestone.due, name:milestone.name+' · '+task.name, milestoneId:milestone.id,reminder:milestone.reminder
  }))];
 }
+function personalCalendarEntries(events=[],includeCompleted=false){return events.filter(e=>(includeCompleted||!e.completed)&&!e.archived).map(e=>({...e,name:e.title,due:e.date,status:e.completed?'เสร็จแล้ว':'ยังไม่เริ่ม',kind:'personal'}));}
+function workspaceTime(value){if(value===''||value==null)return '';if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('An event time is invalid.');return value;}
 function normalizeWorkspace(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.tasks))throw Error('Choose a Fortor dashboard JSON backup.');
  if(raw.schemaVersion!=null&&raw.schemaVersion!==1)throw Error('This backup needs a newer version of the dashboard.');
@@ -52,6 +54,13 @@ function normalizeWorkspace(raw){
   if(milestones.length)task.milestones=milestones;
   return task;
  }));
+ result.events=workspaceUnique(workspaceList(raw.events).map(e=>{
+  const time=workspaceTime(e.time),duration=e.duration??60;
+  if(![15,30,60,90,120,180,240,480].includes(duration))throw Error('An event duration is invalid.');
+  const reminder=e.reminder==null?undefined:workspaceReminder(e.reminder);
+  if(time&&reminder)reminder.time=time;
+  return {id:workspaceId(e.id),title:workspaceText(e.title,150,true).trim(),date:workspaceDate(e.date),time,duration,location:workspaceText(e.location,250),notes:workspaceText(e.notes,20000),completed:e.completed===true,archived:e.archived===true,...(reminder?{reminder}:{})};
+ }));
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
   id:workspaceId(team.id),name:workspaceText(team.name,80,true),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
@@ -66,4 +75,4 @@ function normalizeWorkspace(raw){
  return result;
 }
 
-export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries,reminderInstant};
+export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries,reminderInstant,personalCalendarEntries};

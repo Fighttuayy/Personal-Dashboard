@@ -1,5 +1,5 @@
-import {calendarEvent,HttpError} from './security.mjs';
-import {taskCalendarEntries} from './workspace-data.mjs';
+import {calendarEvent,calendarReminderEvent,HttpError} from './security.mjs';
+import {taskCalendarEntries,personalCalendarEntries} from './workspace-data.mjs';
 const root='https://www.googleapis.com/calendar/v3';
 export function calendarService({repo,getGoogleCredentials,fetchImpl=fetch}){
  async function request(userId,path,method='GET',body){
@@ -29,7 +29,8 @@ export function calendarService({repo,getGoogleCredentials,fetchImpl=fetch}){
   const calendarPath='/calendars/'+encodeURIComponent(connection.calendar_id);
   const existing=[];let pageToken;
   do{const query=new URLSearchParams({privateExtendedProperty:'fortor=dashboard-v2',maxResults:'2500',showDeleted:'false'});if(pageToken)query.set('pageToken',pageToken);const page=await request(userId,calendarPath+'/events?'+query);existing.push(...(page.items||[]));pageToken=page.nextPageToken;}while(pageToken);
-  const desired=new Map(tasks.flatMap(taskCalendarEntries).map(task=>{const event=calendarEvent(task,connection.detail);return [event.id,event];}));
+  const entries=[...tasks.flatMap(taskCalendarEntries),...personalCalendarEntries(personal.data.events||[])];
+  const desired=new Map(entries.flatMap(entry=>{const event=calendarEvent(entry,connection.detail),alarm=calendarReminderEvent(entry,connection.detail);return [event,...(alarm?[alarm]:[])].map(e=>[e.id,e]);}));
   const present=new Map(existing.filter(event=>event.extendedProperties?.private?.fortor==='dashboard-v2').map(event=>[event.id,event]));
   for(const [id,event] of desired){const previous=present.get(id);if(!previous)await request(userId,calendarPath+'/events','POST',event);else if(previous.summary!==event.summary||JSON.stringify(previous.start)!==JSON.stringify(event.start)||JSON.stringify(previous.end)!==JSON.stringify(event.end)||JSON.stringify(previous.reminders)!==JSON.stringify(event.reminders))await request(userId,calendarPath+'/events/'+encodeURIComponent(id),'PATCH',{...event,start:{date:null,dateTime:null,...event.start},end:{date:null,dateTime:null,...event.end}});}
   for(const [id] of present)if(!desired.has(id))await request(userId,calendarPath+'/events/'+encodeURIComponent(id),'DELETE');
