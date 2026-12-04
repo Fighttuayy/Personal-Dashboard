@@ -1,0 +1,76 @@
+function emptyWorkspace(){return {schemaVersion:1,tasks:[],events:[],notes:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
+function workspaceDate(value,optional=false){
+ if(optional&&(value===''||value==null))return '';
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('A deadline or payment date is invalid.');
+ const d=new Date(value+'T12:00:00');
+ if(Number.isNaN(d.getTime())||d.getFullYear()!==Number(value.slice(0,4))||d.getMonth()+1!==Number(value.slice(5,7))||d.getDate()!==Number(value.slice(8,10)))throw Error('A deadline or payment date is invalid.');
+ return value;
+}
+function workspaceText(value,max,required=false){
+ if(value==null)value='';
+ if(typeof value!=='string'||value.length>max||(required&&!value.trim()))throw Error('A name or text field is invalid.');
+ return value;
+}
+function workspaceId(value){if(typeof value!=='string'||!/^[-a-zA-Z0-9_]{1,150}$/.test(value)||['__proto__','constructor','prototype'].includes(value))throw Error('A record has an invalid ID.');return value;}
+function workspaceColor(value){if(typeof value!=='string'||!/^#[0-9a-fA-F]{6}$/.test(value))throw Error('A work type color is invalid.');return value.toLowerCase();}
+function workspaceList(value,max=10000){if(value==null)return [];if(!Array.isArray(value)||value.length>max)throw Error('A collection in this backup is invalid or too large.');return value;}
+function workspaceStatus(value){if(!['ยังไม่เริ่ม','กำลังทำ','รอตรวจ','เสร็จแล้ว'].includes(value))throw Error('A task status is invalid.');return value;}
+function workspaceTimestamp(value){if(value==null)return new Date().toISOString();if(typeof value!=='string'||Number.isNaN(Date.parse(value)))throw Error('A saved date is invalid.');return new Date(value).toISOString();}
+function workspaceAmount(value){if(!['number','string'].includes(typeof value)||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>1e12)throw Error('A payment amount is invalid.');return Number(value);}
+function workspaceUnique(items){const ids=new Set();for(const item of items){if(ids.has(item.id))throw Error('This backup contains duplicate record IDs.');ids.add(item.id);}return items;}
+function workspaceLink(value){try{const url=new URL(value);if(!['https:','http:'].includes(url.protocol)||url.username||url.password)throw Error();return url.href;}catch(e){throw Error('A team link is invalid. Use an http or https URL.');}}
+function workspaceReminder(value){
+ if(value==null)return undefined;
+ if(typeof value!=='object'||Array.isArray(value)||typeof value.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value.time)||![0,30,60,1440,2880,10080].includes(value.minutes))throw Error('A reminder is invalid.');
+ return {time:value.time,minutes:value.minutes,...(value.acknowledgedAt?{acknowledgedAt:workspaceTimestamp(value.acknowledgedAt)}:{})};
+}
+function reminderInstant(entry){return entry.reminder?Date.parse(entry.due+'T'+entry.reminder.time+':00+07:00')-entry.reminder.minutes*60000:null;}
+const MAX_TASK_MILESTONES=50;
+function taskCalendarEntries(task){
+ return [task,...(task.milestones||[]).map(milestone=>({
+  ...task, due:milestone.due, name:milestone.name+' · '+task.name, milestoneId:milestone.id,reminder:milestone.reminder
+ }))];
+}
+function personalCalendarEntries(events=[],includeCompleted=false){return events.filter(e=>(includeCompleted||!e.completed)&&!e.archived).map(e=>({...e,name:e.title,due:e.date,status:e.completed?'เสร็จแล้ว':'ยังไม่เริ่ม',kind:'personal'}));}
+function workspaceTime(value){if(value===''||value==null)return '';if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('An event time is invalid.');return value;}
+function normalizeWorkspace(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.tasks))throw Error('Choose a Fortor dashboard JSON backup.');
+ if(raw.schemaVersion!=null&&raw.schemaVersion!==1)throw Error('This backup needs a newer version of the dashboard.');
+ const result=emptyWorkspace();
+ if(raw.categories!=null&&workspaceList(raw.categories,500).length)result.categories=workspaceUnique(raw.categories.map(c=>({id:workspaceId(c.id),name:workspaceText(c.name,40,true),...(c.color==null?{}:{color:workspaceColor(c.color)})})));
+ const categoryIds=new Set(result.categories.map(c=>c.id));
+ result.tasks=workspaceUnique(workspaceList(raw.tasks).filter(t=>t&&!t.isMock&&!/^mock-fortor-\d+$/.test(String(t.id))).map(t=>{
+  const category=workspaceId(t.category||result.categories[0].id);
+  if(!categoryIds.has(category)){result.categories.push({id:category,name:category});categoryIds.add(category);}
+  const amount=workspaceAmount(t.amount??0),paid=workspaceAmount(t.paid??0);
+  if(paid>amount)throw Error('A received amount exceeds the project value.');
+  const task={id:workspaceId(t.id),name:workspaceText(t.name,150,true),client:workspaceText(t.client,100),category,due:workspaceDate(t.due),status:workspaceStatus(t.status),amount,paid,paidDate:workspaceDate(t.paidDate,true),notes:workspaceText(t.notes,100000)};
+  if(paid>0&&!task.paidDate)throw Error('A paid task is missing its payment date.');
+  if(t.reminder!=null)task.reminder=workspaceReminder(t.reminder);
+  if(t.previousStatus!=null)task.previousStatus=workspaceStatus(t.previousStatus);
+  const milestones=workspaceUnique(workspaceList(t.milestones,MAX_TASK_MILESTONES).map(item=>({
+   id:workspaceId(item?.id),name:workspaceText(item?.name,100,true).trim(),due:workspaceDate(item?.due),...(item?.reminder==null?{}:{reminder:workspaceReminder(item.reminder)})
+  })));
+  if(milestones.length)task.milestones=milestones;
+  return task;
+ }));
+ result.events=workspaceUnique(workspaceList(raw.events).map(e=>{
+  const time=workspaceTime(e.time),duration=e.duration??60;
+  if(![15,30,60,90,120,180,240,480].includes(duration))throw Error('An event duration is invalid.');
+  const reminder=e.reminder==null?undefined:workspaceReminder(e.reminder);
+  if(time&&reminder)reminder.time=time;
+  return {id:workspaceId(e.id),title:workspaceText(e.title,150,true).trim(),date:workspaceDate(e.date),time,duration,location:workspaceText(e.location,250),notes:workspaceText(e.notes,20000),completed:e.completed===true,archived:e.archived===true,...(reminder?{reminder}:{})};
+ }));
+ result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
+ result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
+  id:workspaceId(team.id),name:workspaceText(team.name,80,true),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
+  tasks:workspaceUnique(workspaceList(team.tasks).map(t=>({id:workspaceId(t.id),title:workspaceText(t.title,150,true),due:workspaceDate(t.due),status:workspaceStatus(t.status),assignee:workspaceText(t.assignee,80)}))),
+  notes:workspaceUnique(workspaceList(team.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,150,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{})}))),
+  links:workspaceUnique(workspaceList(team.links).map(l=>({id:workspaceId(l.id),title:workspaceText(l.title,150,true),url:workspaceLink(l.url)})))
+ })));
+ result.theme=raw.theme==='light'?'light':'dark';
+ result.dashboardMode=['standard','todo','board','display'].includes(raw.dashboardMode)?raw.dashboardMode:'standard';
+ result.categoryFilter=categoryIds.has(raw.categoryFilter)?raw.categoryFilter:'all';
+ if(result.teams.some(t=>t.id===raw.selectedTeamId))result.selectedTeamId=raw.selectedTeamId;
+ return result;
+}
