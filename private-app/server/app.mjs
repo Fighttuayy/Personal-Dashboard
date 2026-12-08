@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {HttpError,csrfToken,validCSRF,requireSameOrigin,publicSession,safeJSON} from './security.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const sessionHeaders=res=>{res.set('Cache-Control','no-store');res.set('Referrer-Policy','no-referrer');};
-export function createApp({config,repo,authentication,authHandler,calendar,sheets,send,streamIntervalMs=2000}){
+export function createApp({config,repo,authentication,authHandler,calendar,sheets,send,teamFiles,streamIntervalMs=2000}){
  const app=express();app.disable('x-powered-by');if(config.production)app.set('trust proxy',1);
  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],fontSrc:["'self'"],imgSrc:["'self'",'data:','blob:'],connectSrc:["'self'"],mediaSrc:["'self'"],frameSrc:["'self'",'about:','blob:'],frameAncestors:["'none'"],objectSrc:["'none'"],baseUri:["'none'"],formAction:["'self'"],upgradeInsecureRequests:config.production?[]:null}},referrerPolicy:{policy:'no-referrer'}}));
  app.use((req,res,next)=>{req.requestId=randomUUID();res.set('X-Request-ID',req.requestId);next();});
@@ -47,6 +47,11 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
  app.post('/api/teams',session,mutation,owner,async(req,res)=>res.status(201).json(await repo.createTeam(req.auth.user.id,req.body.data)));
  app.get('/api/teams/:id',session,async(req,res)=>res.json(await repo.getTeam(req.auth.user.id,req.params.id)));
  app.put('/api/teams/:id',session,mutation,async(req,res)=>res.json(await repo.putTeam(req.auth.user.id,req.params.id,req.body.version,req.body.data)));
+ app.get('/api/teams/:id/work/:task/pdfs',session,async(req,res)=>res.json({files:await teamFiles.list(req.auth.user.id,req.params.id,req.params.task)}));
+ app.post('/api/teams/:id/work/:task/pdfs',session,mutation,async(req,res)=>res.status(201).json({item:await teamFiles.start(req.auth.user.id,req.params.id,req.params.task,req.body)}));
+ app.post('/api/teams/:id/work/:task/pdfs/:file',session,mutation,async(req,res)=>res.json({item:await teamFiles.upload(req.auth.user.id,req.params.id,req.params.task,req.params.file,req)}));
+ app.get('/api/teams/:id/work/:task/pdfs/:file',session,async(req,res)=>teamFiles.download(req.auth.user.id,req.params.id,req.params.task,req.params.file,req,res,req.query.preview==='1'));
+ app.delete('/api/teams/:id/work/:task/pdfs/:file',session,mutation,async(req,res)=>{await teamFiles.remove(req.auth.user.id,req.params.id,req.params.task,req.params.file);res.sendStatus(204);});
  app.get('/api/teams/:id/members',session,async(req,res)=>res.json(await repo.members(req.auth.user.id,req.params.id)));
  app.post('/api/teams/:id/invites',session,mutation,async(req,res)=>{const result=await repo.invite(req.auth.user.id,req.params.id,req.body.email,req.body.role);const {token,...metadata}=result;res.status(201).json({...metadata,url:config.origin+'/join#invite='+token});});
  app.post('/api/invites/accept',session,mutation,async(req,res)=>res.json(await repo.accept(req.auth.user.id,req.body.token)));
@@ -74,7 +79,7 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
   send('connected',{});await tick();if(!closed)timer=setInterval(tick,streamIntervalMs);
  });
  app.get('/sw.js',(_req,res)=>{res.set({'Cache-Control':'no-cache','Service-Worker-Allowed':'/'}).type('application/javascript').sendFile(path.join(here,'../public/sw.js'));});
- const assets=new Set(['manifest.webmanifest','offline.html','pwa.js','app-icon-180.png','app-icon-192.png','app-icon-512.png','send.js','receive.js','styles.css','background.js','cloud.css','data.js','app.js','dropdowns.js','apple-calendar.js','polish.js','overview.js','teams.js','seamless.js','team-work.js','events.js','reminders.js','cloud.js','cloud-backup.js','merge.js','access.js','join.js','logo.png','logo-orange.png','logo-orange-v2.png','logo-dark-gold.png','logo-blue.png','favicon.svg','MANROPE-LICENSE.txt','THAI-LICENSE.txt']);
+ const assets=new Set(['manifest.webmanifest','offline.html','pwa.js','app-icon-180.png','app-icon-192.png','app-icon-512.png','send.js','receive.js','styles.css','background.js','cloud.css','data.js','app.js','dropdowns.js','apple-calendar.js','polish.js','overview.js','teams.js','seamless.js','team-work.js','team-pdfs.js','events.js','reminders.js','cloud.js','cloud-backup.js','merge.js','access.js','join.js','logo.png','logo-orange.png','logo-orange-v2.png','logo-dark-gold.png','logo-blue.png','favicon.svg','MANROPE-LICENSE.txt','THAI-LICENSE.txt']);
  app.get('/assets/fonts/:file',(req,res,next)=>{if(!/^[a-z0-9-]+\.woff2$/.test(req.params.file))return next();res.set('Cache-Control','public,max-age=31536000,immutable').sendFile(path.join(here,'../public/fonts',req.params.file));});
  app.get('/:file',(req,res,next)=>{if(!assets.has(req.params.file))return next();res.set('Cache-Control','public,max-age=300').sendFile(path.join(here,'../public',req.params.file));});
  app.use((_req,res)=>res.status(404).json({error:'Not found'}));

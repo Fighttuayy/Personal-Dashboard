@@ -13,7 +13,7 @@ function text(value,max,label){
  if(typeof value!=='string'||value.length>max)throw new HttpError(400,'Enter a valid '+label+'.');
  return value;
 }
-export function sendService({store,getGoogleCredentials,fetchImpl=fetch}){
+export function sendService({store,getGoogleCredentials,fetchImpl=fetch,pdfOnly=false}){
  async function credentials(userId){
   const result=await getGoogleCredentials(userId).catch(()=>null);
   if(!result?.accessToken)throw new HttpError(409,'Allow Google Drive access to send files.','drive_permission');
@@ -39,6 +39,7 @@ export function sendService({store,getGoogleCredentials,fetchImpl=fetch}){
   },
   async startFile(userId,data){
    const filename=text(data?.filename,240,'filename').replace(/[\x00-\x1f\x7f/\\]/g,'_').trim();
+   if(pdfOnly&&(!/\.pdf$/i.test(filename)||!Number.isSafeInteger(data?.size)||data.size<5||data.size>20*1024*1024))throw new HttpError(400,'Choose a PDF up to 20 MB.');
    if(!filename||!Number.isSafeInteger(data?.size)||data.size<0||data.size>MAX_SEND_FILE)throw new HttpError(400,'Choose a file up to 100 MB.');
    const token=await credentials(userId);
    const result=await check(await fetchImpl(drive+'/generateIds?count=1&space=drive&type=files',{headers:headers(token),signal:AbortSignal.timeout(20000)}));
@@ -63,16 +64,18 @@ export function sendService({store,getGoogleCredentials,fetchImpl=fetch}){
     }else{
      if(existing.status!==404)await check(existing);
      const init=await check(await fetchImpl('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size',{
-      method:'POST',headers:{...headers(token),'Content-Type':'application/json','X-Upload-Content-Type':'application/octet-stream','X-Upload-Content-Length':String(row.size)},
-      body:JSON.stringify({id:row.drive_id,name:row.filename,appProperties:{fortorSend:row.id}}),signal:AbortSignal.timeout(20000)
+      method:'POST',headers:{...headers(token),'Content-Type':'application/json','X-Upload-Content-Type':pdfOnly?'application/pdf':'application/octet-stream','X-Upload-Content-Length':String(row.size)},
+      body:JSON.stringify({id:row.drive_id,name:row.filename,...(pdfOnly?{mimeType:'application/pdf'}:{}),appProperties:{fortorSend:row.id}}),signal:AbortSignal.timeout(20000)
      }));
      const location=new URL(init.headers.get('location'));
      if(location.origin!=='https://www.googleapis.com'||!location.pathname.startsWith('/upload/drive/'))throw new HttpError(502,'Could not prepare a secure upload.');
-     let bytes=0;
+     let bytes=0,prefix=Buffer.alloc(0),verified=!pdfOnly;
      const counter=new Transform({transform(chunk,_encoding,done){
       bytes+=chunk.length;
-      done(bytes>Number(row.size)?new Error('File exceeds its declared size.'):null,chunk);
-     },flush(done){done(bytes===Number(row.size)?null:new Error('File upload was interrupted.'));}});
+      if(bytes>Number(row.size))return done(new Error('File exceeds its declared size.'));
+      if(!verified){prefix=Buffer.concat([prefix,chunk]);if(prefix.length<5)return done();if(prefix.subarray(0,5).toString('ascii')!=='%PDF-')return done(new HttpError(400,'This file is not a valid PDF.'));verified=true;const first=prefix;prefix=null;return done(null,first);}
+      done(null,chunk);
+     },flush(done){done(bytes===Number(row.size)&&verified?null:new Error('File upload was interrupted.'));}});
      const controller=new AbortController();
      const abort=()=>{controller.abort();counter.destroy();};
      request.once('aborted',abort);
@@ -97,7 +100,7 @@ export function sendService({store,getGoogleCredentials,fetchImpl=fetch}){
   revoke:(userId,id)=>store.share(userId,id,null,0),
   archive:(userId,id)=>store.archive(userId,id),
   shared:async token=>sendMetadata(await store.shared(token)),
-  async download({userId,id,token,request,response}){
+  async download({userId,id,token,request,response,inlinePdf=false}){
    const row=token?await store.shared(token):await store.item(userId,id);
    if(row.kind!=='file'||!row.ready)throw new HttpError(404,'File not found.');
    const access=await credentials(row.user_id);
@@ -112,7 +115,8 @@ export function sendService({store,getGoogleCredentials,fetchImpl=fetch}){
     });
     if(result.status===416)throw new HttpError(416,'Invalid file range.');
     await check(result);
-    response.status(result.status).attachment(row.filename).type('application/octet-stream');
+    response.status(result.status).attachment(row.filename).type(inlinePdf?'application/pdf':'application/octet-stream');
+    if(inlinePdf){response.set('Content-Disposition',response.get('Content-Disposition').replace(/^attachment/, 'inline'));response.set('Content-Security-Policy',"sandbox; default-src 'none'");}
     response.set({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
     for(const name of ['content-length','content-range','accept-ranges']){const value=result.headers.get(name);if(value)response.set(name,value);}
     await pipeline(Readable.fromWeb(result.body),response);
