@@ -33,6 +33,8 @@ function taskCalendarEntries(task){
 }
 function personalCalendarEntries(events=[],includeCompleted=false){return events.filter(e=>(includeCompleted||!e.completed)&&!e.archived).map(e=>({...e,name:e.title,due:e.date,status:e.completed?'เสร็จแล้ว':'ยังไม่เริ่ม',kind:'personal'}));}
 function workspaceTime(value){if(value===''||value==null)return '';if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('An event time is invalid.');return value;}
+function workspaceTeamLink(link){const type=['slides','delivery','reference','files','other'].includes(link?.type)?link.type:'other';return {id:workspaceId(link?.id),title:workspaceText(link?.title,150,true),url:workspaceLink(link?.url),type};}
+function workspaceTeamTask(task){return {id:workspaceId(task.id),title:workspaceText(task.title,150,true),due:workspaceDate(task.due),status:workspaceStatus(task.status),assignee:workspaceText(task.assignee,80),description:workspaceText(task.description,5000),songs:workspaceUnique(workspaceList(task.songs,200).map(song=>({id:workspaceId(song?.id),title:workspaceText(song?.title,150,true),assignee:workspaceText(song?.assignee,80),status:workspaceStatus(song?.status||'ยังไม่เริ่ม'),due:workspaceDate(song?.due,true),stage:workspaceText(song?.stage,80),notes:workspaceText(song?.notes,5000)}))),checklist:workspaceUnique(workspaceList(task.checklist,200).map(check=>({id:workspaceId(check?.id),title:workspaceText(check?.title,250,true),done:check?.done===true,assignee:workspaceText(check?.assignee,80)}))),links:workspaceUnique(workspaceList(task.links,100).map(workspaceTeamLink))};}
 function normalizeWorkspace(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw.tasks))throw Error('Choose a Fortor dashboard JSON backup.');
  if(raw.schemaVersion!=null&&raw.schemaVersion!==1)throw Error('This backup needs a newer version of the dashboard.');
@@ -64,7 +66,7 @@ function normalizeWorkspace(raw){
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
   id:workspaceId(team.id),name:workspaceText(team.name,80,true),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
-  tasks:workspaceUnique(workspaceList(team.tasks).map(t=>({id:workspaceId(t.id),title:workspaceText(t.title,150,true),due:workspaceDate(t.due),status:workspaceStatus(t.status),assignee:workspaceText(t.assignee,80)}))),
+  tasks:workspaceUnique(workspaceList(team.tasks).map(workspaceTeamTask)),
   notes:workspaceUnique(workspaceList(team.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,150,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{})}))),
   links:workspaceUnique(workspaceList(team.links).map(l=>({id:workspaceId(l.id),title:workspaceText(l.title,150,true),url:workspaceLink(l.url)})))
  })));
