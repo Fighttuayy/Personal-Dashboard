@@ -31,6 +31,9 @@ const originalCloudNavigate=navigate;navigate=function(next){if(!cloud.base.isOw
 const mobileMore=$('mobileMore');
 const mobileNavigation=mobileMore.closest('nav');
 const mobileViewport=matchMedia('(max-width: 650px)');
+const securityNavigation=document.querySelector('aside [data-view="security"]');
+function placeSecurityNavigation(){if(mobileViewport.matches){securityNavigation.setAttribute('data-mobile-secondary','');$('mobileNavExtra').append(securityNavigation);}else{securityNavigation.removeAttribute('data-mobile-secondary');document.querySelector('aside .side-bottom').append(securityNavigation);}}
+placeSecurityNavigation();
 function closeMobileNavigation(restoreFocus=false){
  if(mobileMore.getAttribute('aria-expanded')!=='true')return;
  mobileMore.setAttribute('aria-expanded','false');
@@ -46,7 +49,7 @@ document.addEventListener('click',event=>{
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape')closeMobileNavigation(mobileNavigation.contains(document.activeElement));
 });
-mobileViewport.addEventListener('change',()=>closeMobileNavigation());
+mobileViewport.addEventListener('change',()=>{closeMobileNavigation();placeSecurityNavigation();if(typeof syncTabIndicators==='function')syncTabIndicators();});
 const navigateWithCloud=navigate;
 navigate=function(next){
  const previous=view;
