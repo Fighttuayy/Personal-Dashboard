@@ -1,3 +1,4 @@
+function workspaceTeamLogoScale(value){if(value===undefined||value===null)return 100;if(!Number.isInteger(value)||value<50||value>250)throw Error('Logo size must be between 50% and 250%.');return value;}
 function workspaceTeamLogo(value){
  if(value===undefined||value===null||value==='')return '';
  if(typeof value!=='string'||value.length>175000)throw Error('Choose a smaller team logo.');
@@ -74,7 +75,7 @@ function normalizeWorkspace(raw){
  }));
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
-  id:workspaceId(team.id),name:workspaceText(team.name,80,true),logo:workspaceTeamLogo(team.logo),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
+  id:workspaceId(team.id),name:workspaceText(team.name,80,true),logo:workspaceTeamLogo(team.logo),logoLight:workspaceTeamLogo(team.logoLight),logoScale:workspaceTeamLogoScale(team.logoScale),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
   tasks:workspaceUnique(workspaceList(team.tasks).map(workspaceTeamTask)),
   notes:workspaceUnique(workspaceList(team.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,150,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{})}))),
   links:workspaceUnique(workspaceList(team.links).map(l=>({id:workspaceId(l.id),title:workspaceText(l.title,150,true),url:workspaceLink(l.url)})))

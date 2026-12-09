@@ -1,28 +1,35 @@
-let teamLogoDraft='',teamLogoBusy=false,teamLogoGeneration=0;
+let teamLogoDraft='',teamLogoLightDraft='',teamLogoScaleDraft=100,teamLogoMode='dark',teamLogoBusy=false,teamLogoGeneration=0;
 const personalBrand=document.querySelector('.brand'),personalBrandHTML=personalBrand.innerHTML,personalBrandLabel=personalBrand.getAttribute('aria-label'),personalPageTitle=document.title;
 const teamFavicon=document.querySelector('link[rel="icon"]'),personalFavicon=teamFavicon?.getAttribute('href');
 const neutralTeamIcon='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#191418"/><path d="M17 20h30v25H17zM25 17v6m14-6v6M25 31h14m-14 7h9" fill="none" stroke="#f7eef0" stroke-width="3" stroke-linecap="round"/></svg>');
 let lastTeamBrand=null;
 function renderTeamBranding(){
  const shared=view==='teams'||!cloud.base.isOwner,team=shared?(currentTeam()||{id:'',name:'Team workspace',logo:''}):null;
- if(team){const logo=workspaceTeamLogo(team.logo),key=JSON.stringify([team.id,team.name,logo]);personalBrand.classList.add('team-branded');personalBrand.setAttribute('aria-label',team.name+' · Team workspace');
+ if(team){const logo=workspaceTeamLogo(state.theme==='light'?(team.logoLight||team.logo):(team.logo||team.logoLight)),size=workspaceTeamLogoScale(team.logoScale),key=JSON.stringify([team.id,team.name,logo,size]);personalBrand.style.setProperty('--team-logo-scale',String(size/100));personalBrand.classList.add('team-branded');personalBrand.setAttribute('aria-label',team.name+' · Team workspace');
   if(lastTeamBrand!==key){personalBrand.innerHTML='<span class="team-brand-content">'+(logo?'<img class="team-brand-image" src="'+esc(logo)+'" alt="'+esc(team.name)+'">':'<span class="team-brand-mark" aria-hidden="true">'+esc(Array.from(team.name.trim())[0]?.toLocaleUpperCase()||'T')+'</span><span class="team-brand-name">'+esc(team.name)+'</span>')+'</span>';if(teamFavicon)teamFavicon.setAttribute('href',logo||neutralTeamIcon);lastTeamBrand=key;}
   document.title=team.name+' · '+(view==='security'?'Security':'Team workspace');
   if(!cloud.base.isOwner){const notice=document.querySelector('.team-local-notice');if(notice)notice.innerHTML='<b>Shared team workspace</b><span>Only invited members can access this team.</span>';const footer=document.querySelector('.team-export-note');if(footer)footer.textContent='Shared work, notes and files for this team. Changes sync with team members.';}
- }else if(lastTeamBrand!==null){personalBrand.innerHTML=personalBrandHTML;personalBrand.classList.remove('team-branded');if(personalBrandLabel)personalBrand.setAttribute('aria-label',personalBrandLabel);document.title=personalPageTitle;if(teamFavicon&&personalFavicon)teamFavicon.setAttribute('href',personalFavicon);lastTeamBrand=null;}
+ }else if(lastTeamBrand!==null){personalBrand.innerHTML=personalBrandHTML;personalBrand.style.removeProperty('--team-logo-scale');personalBrand.classList.remove('team-branded');if(personalBrandLabel)personalBrand.setAttribute('aria-label',personalBrandLabel);document.title=personalPageTitle;if(teamFavicon&&personalFavicon)teamFavicon.setAttribute('href',personalFavicon);lastTeamBrand=null;}
 }
-function renderTeamLogoPreview(){const preview=$('teamLogoPreview');preview.innerHTML=teamLogoDraft?'<img src="'+esc(teamLogoDraft)+'" alt="Team logo preview">':'<span>Team name will be shown until you choose an image.</span>';$('clearTeamLogo').hidden=!teamLogoDraft;}
-function resetTeamLogoDraft(logo=''){teamLogoGeneration++;teamLogoDraft=workspaceTeamLogo(logo);teamLogoBusy=false;$('teamLogoFile').value='';$('teamLogoStatus').textContent='';$('teamForm').querySelector('[type="submit"]').disabled=false;renderTeamLogoPreview();}
-$('clearTeamLogo').onclick=()=>resetTeamLogoDraft('');
-$('teamLogoFile').onchange=()=>{
- const file=$('teamLogoFile').files[0];if(!file)return;
- if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){$('teamLogoStatus').textContent='Choose a PNG, JPG or WebP image up to 5 MB.';return;}
- const generation=++teamLogoGeneration,image=new Image(),objectUrl=URL.createObjectURL(file);teamLogoBusy=true;$('teamLogoStatus').textContent='Preparing image…';$('teamForm').querySelector('[type="submit"]').disabled=true;
- const finish=message=>{if(generation!==teamLogoGeneration)return;teamLogoBusy=false;$('teamLogoStatus').textContent=message;$('teamForm').querySelector('[type="submit"]').disabled=false;};
- image.onload=()=>{try{if(generation!==teamLogoGeneration)return;if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>25000000)throw Error('Choose a smaller image.');const canvas=document.createElement('canvas');let ready=false;
-  for(let attempt=0;attempt<3;attempt++){const scale=Math.min(1,512/image.naturalWidth,256/image.naturalHeight)*Math.pow(.7,attempt);canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);try{teamLogoDraft=workspaceTeamLogo(canvas.toDataURL('image/webp',.85));ready=true;break;}catch{}}
-  if(!ready)throw Error('Choose a smaller image.');renderTeamLogoPreview();finish('Image ready. Save team to apply it.');
- }catch(error){finish(error.message);}finally{URL.revokeObjectURL(objectUrl);}};
- image.onerror=()=>{URL.revokeObjectURL(objectUrl);finish('Could not read this image. Choose another PNG, JPG or WebP.');};image.src=objectUrl;
-};
+function activeTeamLogo(){return teamLogoMode==='light'?(teamLogoLightDraft||teamLogoDraft):(teamLogoDraft||teamLogoLightDraft);}
+function renderTeamLogoPreview(){const preview=$('teamLogoPreview'),logo=activeTeamLogo();preview.classList.toggle('is-light',teamLogoMode==='light');preview.style.setProperty('--team-logo-scale',String(teamLogoScaleDraft/100));preview.innerHTML=logo?'<div class="team-logo-preview-frame"><img src="'+esc(logo)+'" alt="Team logo preview"></div>':'<span>Team name will be shown until you choose an image.</span>';$('clearTeamLogo').hidden=!(teamLogoMode==='light'?teamLogoLightDraft:teamLogoDraft);$('trimTeamLogo').disabled=!logo||teamLogoBusy;$('teamLogoScaleValue').textContent=teamLogoScaleDraft+'%';$('teamLogoDarkMode').setAttribute('aria-pressed',String(teamLogoMode==='dark'));$('teamLogoLightMode').setAttribute('aria-pressed',String(teamLogoMode==='light'));}
+function setLogoBusy(busy){teamLogoBusy=busy;$('teamForm').querySelector('[type="submit"]').disabled=busy;for(const id of ['teamLogoDarkMode','teamLogoLightMode','teamLogoFile','clearTeamLogo','trimTeamLogo'])$(id).disabled=busy;$('trimTeamLogo').disabled=busy||!activeTeamLogo();}
+function resetTeamLogoDraft(logo='',light='',size=100){teamLogoGeneration++;teamLogoDraft=workspaceTeamLogo(logo);teamLogoLightDraft=workspaceTeamLogo(light);teamLogoScaleDraft=workspaceTeamLogoScale(size);teamLogoMode=state.theme==='light'?'light':'dark';$('teamLogoFile').value='';$('teamLogoStatus').textContent='';$('teamLogoScale').value=teamLogoScaleDraft;setLogoBusy(false);renderTeamLogoPreview();}
+for(const mode of ['dark','light'])$('teamLogo'+(mode==='dark'?'Dark':'Light')+'Mode').onclick=()=>{if(teamLogoBusy)return;teamLogoMode=mode;$('teamLogoFile').value='';$('teamLogoStatus').textContent='';renderTeamLogoPreview();};
+$('teamLogoScale').oninput=()=>{teamLogoScaleDraft=workspaceTeamLogoScale(Number($('teamLogoScale').value));renderTeamLogoPreview();};
+$('clearTeamLogo').onclick=()=>{teamLogoGeneration++;if(teamLogoMode==='light')teamLogoLightDraft='';else teamLogoDraft='';$('teamLogoFile').value='';renderTeamLogoPreview();};
+function prepareTeamLogo(src,cleanup=()=>{}){
+ const generation=++teamLogoGeneration,target=teamLogoMode,image=new Image();setLogoBusy(true);$('teamLogoStatus').textContent='Preparing image…';
+ const finish=message=>{if(generation!==teamLogoGeneration)return;setLogoBusy(false);$('teamLogoStatus').textContent=message;};
+ image.onload=()=>{try{if(generation!==teamLogoGeneration)return;if(!image.naturalWidth||!image.naturalHeight||image.naturalWidth*image.naturalHeight>25000000)throw Error('Choose a smaller image.');
+  const source=document.createElement('canvas'),fit=Math.min(1,1024/image.naturalWidth,1024/image.naturalHeight);source.width=Math.max(1,Math.round(image.naturalWidth*fit));source.height=Math.max(1,Math.round(image.naturalHeight*fit));const sourceContext=source.getContext('2d',{willReadFrequently:true});sourceContext.drawImage(image,0,0,source.width,source.height);const pixels=sourceContext.getImageData(0,0,source.width,source.height).data;let left=source.width,top=source.height,right=-1,bottom=-1;
+  for(let y=0;y<source.height;y++)for(let x=0;x<source.width;x++)if(pixels[(y*source.width+x)*4+3]>8){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  if(right<left)throw Error('This image has no visible content.');const width=right-left+1,height=bottom-top+1,canvas=document.createElement('canvas');let result='';
+  for(let attempt=0;attempt<3;attempt++){const scale=Math.min(1,512/width,256/height)*Math.pow(.7,attempt);canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));canvas.getContext('2d').drawImage(source,left,top,width,height,0,0,canvas.width,canvas.height);try{result=workspaceTeamLogo(canvas.toDataURL('image/webp',.85));break;}catch{}}
+  if(!result)throw Error('Choose a smaller image.');if(target==='light')teamLogoLightDraft=result;else teamLogoDraft=result;renderTeamLogoPreview();finish('Image ready. Save team to apply it.');
+ }catch(error){finish(error.message);}finally{cleanup();}};image.onerror=()=>{cleanup();finish('Could not read this image. Choose another PNG, JPG or WebP.');};image.src=src;
+}
+$('teamLogoFile').onchange=()=>{const file=$('teamLogoFile').files[0];if(!file)return;if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5*1024*1024){$('teamLogoStatus').textContent='Choose a PNG, JPG or WebP image up to 5 MB.';return;}const url=URL.createObjectURL(file);prepareTeamLogo(url,()=>URL.revokeObjectURL(url));};
+$('trimTeamLogo').onclick=()=>{const logo=activeTeamLogo();if(logo&&!teamLogoBusy)prepareTeamLogo(logo);};
+const applyThemeBeforeTeamBranding=applyTheme;applyTheme=function(){applyThemeBeforeTeamBranding();renderTeamBranding();};
 const renderBeforeTeamBranding=render;render=function(){renderBeforeTeamBranding();renderTeamBranding();};render();
