@@ -1,0 +1,47 @@
+/* Applied only while this display owns native or fallback fullscreen. */
+#displayView.fs-protection-active{--text:rgb(var(--fs-ink) var(--fs-ink) var(--fs-ink));--muted:var(--text);--faint:var(--text);--accent-text:var(--text);--border:rgb(var(--fs-border) var(--fs-border) var(--fs-border));--line:var(--border);--accent-border:var(--border);--panel:#000;--glass-fill:#000;--hover:#000;color-scheme:dark;background:#000!important;background-image:none!important;color:var(--text)!important;isolation:isolate;transition:none!important}
+#displayView.fs-protection-active .workspace-background,#displayView.fs-protection-active #displayBlackBackground,#displayView.fs-protection-active #displayTextBrightnessControl{display:none!important}
+#displayView.fs-protection-active :is(.display-lane,.display-metrics>div,.display-task,.fullscreen-button,.badge,.fs-settings-panel,button,input,select,option,summary){background:#000!important;background-image:none!important;color:var(--text)!important;border-color:var(--border)!important;box-shadow:none!important;backdrop-filter:none!important}
+#displayView.fs-protection-active :is(b,strong,h2,time,small,span,.display-clock,.display-date,.display-empty,.display-more,output,label,p){color:var(--text)!important}
+#displayView.fs-protection-active .progress-track{background:#000!important;border:1px solid var(--border)}
+#displayView.fs-protection-active .progress-track span,#displayView.fs-protection-active .display-eyebrow i{background:var(--text)!important;box-shadow:none}
+#displayView.fs-protection-active>.display-controls,#displayView.fs-protection-active>.display-top,#displayView.fs-protection-active>.display-metrics,#displayView.fs-protection-active>.display-grid{transform:translate(var(--fs-shift-x),var(--fs-shift-y));transition:none!important}
+#displayView.fs-protection-active>.display-controls{position:relative;z-index:60}
+#displayView.fs-protection-active[data-sleep-mode=idle]>:is(.display-controls,.display-top,.display-metrics,.display-grid),#displayView.fs-protection-active[data-sleep-mode=blackout]>:is(.display-controls,.display-top,.display-metrics,.display-grid){visibility:hidden!important}
+#fsSleepScreen{position:absolute;inset:0;z-index:80;background:#000!important;outline:0;border:0;box-shadow:none;color:var(--text)}
+#fsSleepScreen[hidden],#fsIdleContent[hidden]{display:none!important}
+#displayView[data-sleep-mode=blackout],#displayView[data-sleep-mode=blackout] *{cursor:none!important}
+#fsIdleContent{position:absolute;width:min(520px,calc(100% - 56px));max-height:calc(100% - 56px);overflow:hidden;border:0;box-shadow:none;background:#000;text-align:left}
+#fsIdleClock{font-size:clamp(44px,7vw,84px);font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#fsIdleDate{font-size:clamp(13px,1.8vw,19px);margin-top:12px}
+#fsIdleDeadlines{margin-top:32px;display:grid;gap:20px}
+#fsIdleDeadlines>div{display:grid;gap:5px;font-size:clamp(13px,1.8vw,18px)}
+#fsIdleDeadlines strong{font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#fsIdleDeadlines span{font-size:.85em}
+.fs-display-settings{position:relative}
+.fs-display-settings summary{display:flex;align-items:center;gap:8px;list-style:none;padding:10px 14px;border:1px solid var(--border);border-radius:12px;cursor:pointer;font-size:13px}
+.fs-display-settings summary::-webkit-details-marker{display:none}
+.fs-display-settings svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;flex-shrink:0}
+.fs-settings-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(380px,calc(100vw - 48px));max-height:calc(100dvh - 130px);overflow:auto;padding:20px;border:1px solid var(--border);border-radius:16px;font-size:14px;line-height:1.5}
+.fs-settings-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.fs-settings-heading h2{font-size:18px;margin:0}
+.fs-settings-panel .fs-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0}
+.fs-toggle small{display:block;font-size:12px;font-weight:400;max-width:260px;margin-top:4px}
+.fs-toggle input{width:20px;height:20px;min-height:20px;padding:0;flex-shrink:0;accent-color:var(--text)}
+.fs-settings-panel .fs-range{display:grid;grid-template-columns:1fr auto;gap:8px;margin:16px 0}
+.fs-range input{grid-column:1/-1;width:100%;min-height:32px;padding:0;accent-color:var(--text)}
+.fs-timers{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fs-timers label{display:grid;gap:8px;font-size:13px}
+.fs-timers select{width:100%;min-width:0;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:14px}
+.fs-settings-panel p{font-size:12px;margin:16px 0 0}
+.fs-preview-actions{display:flex;gap:10px;margin-top:18px}
+.fs-preview-actions button{flex:1;padding:10px;border:1px solid var(--border);border-radius:10px;font-size:13px}
+#displayView.fs-protection-active :focus-visible{outline:2px solid var(--text);outline-offset:3px}
+#fsSleepScreen:focus-visible{outline:0!important}
+@media(max-width:650px){.fs-display-settings summary{font-size:12px;padding:9px}.fs-display-settings summary span{display:none}.fs-settings-panel{position:fixed;right:0;top:52px;max-height:calc(100dvh - 100px)}.fs-timers select{font-size:16px}}
+
+.fs-settings-panel,.fs-settings-panel *{letter-spacing:normal;text-transform:none}.fs-settings-panel label{font-weight:400}
+
+.fs-display-settings{display:none}#displayView.fs-protection-active .fs-display-settings{display:block}
+
+#displayView.fs-protection-active,#displayView.fs-protection-active *{transition:none!important}
