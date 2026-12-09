@@ -1,0 +1,26 @@
+
+/* Shared interaction motion: native dialog focus/close semantics stay intact. */
+:root{--surface-ease:cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:no-preference){
+ dialog{opacity:0;transform:translate3d(0,10px,0) scale(.985);transition:opacity 180ms ease,transform 240ms var(--surface-ease),display 240ms allow-discrete,overlay 240ms allow-discrete}
+ dialog:not([open]),dialog:not([open])::backdrop{pointer-events:none}
+ dialog[open]{animation:none;opacity:1;transform:translate3d(0,0,0) scale(1)}
+ dialog::backdrop{opacity:0;transition:opacity 200ms ease,display 240ms allow-discrete,overlay 240ms allow-discrete}
+ dialog[open]::backdrop{opacity:1}
+ @starting-style{dialog[open]{opacity:0;transform:translate3d(0,14px,0) scale(.985)}dialog[open]::backdrop{opacity:0}}
+ @supports not (transition-behavior:allow-discrete){dialog[open]{animation:surface-enter 260ms var(--surface-ease) both}dialog[open]::backdrop{animation:surface-backdrop 220ms ease both}}
+ .dropdown-menu{animation:surface-menu-enter 220ms var(--surface-ease) both}
+ .dropdown-menu.is-closing{animation:surface-menu-exit 140ms ease both}
+ details[open]>:not(summary){animation:surface-disclosure 220ms var(--surface-ease)}
+ @supports(interpolate-size:allow-keywords){
+  details{interpolate-size:allow-keywords}
+  details::details-content{height:0;opacity:0;overflow:clip;transition:height 240ms var(--surface-ease),opacity 180ms ease,content-visibility 240ms allow-discrete}
+  details[open]::details-content{height:auto;opacity:1}
+  details[open]>:not(summary){animation:none}
+ }
+ @keyframes surface-enter{from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+ @keyframes surface-backdrop{from{opacity:0}to{opacity:1}}
+ @keyframes surface-menu-enter{from{opacity:0;transform:translate3d(0,-5px,0) scale(.98)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+ @keyframes surface-menu-exit{to{opacity:0;transform:translate3d(0,-3px,0) scale(.985)}}
+ @keyframes surface-disclosure{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+}
