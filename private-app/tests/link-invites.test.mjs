@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';import request from 'supertest';import {repository} from '../server/repository.mjs';import {createApp} from '../server/app.mjs';import {csrfToken,digest} from '../server/security.mjs';
 test('Link invites bind once to a Google email and never expose personal or other team data',async()=>{
- const db=new PGlite();try{for(const f of ['001-private-workspace.sql','006-link-invites.sql','009-reusable-invites.sql'])await db.exec(await readFile(new URL('../db/'+f,import.meta.url),'utf8'));
+ const db=new PGlite();try{for(const f of ['001-private-workspace.sql','006-link-invites.sql','009-reusable-invites.sql','010-invitation-links.sql'])await db.exec(await readFile(new URL('../db/'+f,import.meta.url),'utf8'));
  for(const id of ['owner','recipient','other','unverified'])await db.query('insert into public."user"(id,name,email,"emailVerified") values($1,$1,$2,$3)',[id,id+'@example.com',id!=='unverified']);await db.query("select fortor.bind_owner('owner')");
  const pool={query:(s,a)=>db.query(s,a),connect:async()=>({query:(s,a)=>db.query(s,a),release(){}})},repo=repository(pool);
  await repo.createTeam('owner',{id:'team-a',name:'A',tasks:[],notes:[],links:[]});await repo.createTeam('owner',{id:'team-b',name:'B',tasks:[],notes:[],links:[]});

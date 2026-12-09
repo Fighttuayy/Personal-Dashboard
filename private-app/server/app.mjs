@@ -31,6 +31,7 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
  const sharedLimit=rateLimit({windowMs:60_000,limit:30,standardHeaders:'draft-8',legacyHeaders:false});
  app.post('/api/send/shared',sharedLimit,async(req,res)=>{sessionHeaders(res);res.json({item:await send.shared(req.body?.token)});});
  app.post('/api/send/shared/download',sharedLimit,express.urlencoded({extended:false,limit:'1kb'}),async(req,res)=>{sessionHeaders(res);await send.download({token:req.body?.token,request:req,response:res});});
+ app.post('/api/invites/status',sharedLimit,async(req,res)=>{sessionHeaders(res);res.json(await repo.invitationStatus(req.body?.token));});
  app.post('/api/invites/claim',sharedLimit,async(req,res)=>{sessionHeaders(res);res.json(await repo.claimInvite(req.body?.token,req.body?.email));});
  app.get('/api/send',session,owner,async(req,res)=>res.json({items:await send.list(req.auth.user.id)}));
  app.post('/api/send/text',session,mutation,owner,async(req,res)=>res.status(201).json({item:await send.createText(req.auth.user.id,req.body)}));
@@ -55,6 +56,8 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
  app.get('/api/teams/:id/work/:task/pdfs/:file',session,async(req,res)=>teamFiles.download(req.auth.user.id,req.params.id,req.params.task,req.params.file,req,res,req.query.preview==='1'));
  app.delete('/api/teams/:id/work/:task/pdfs/:file',session,mutation,async(req,res)=>{await teamFiles.remove(req.auth.user.id,req.params.id,req.params.task,req.params.file);res.sendStatus(204);});
  app.get('/api/teams/:id/members',session,async(req,res)=>res.json(await repo.members(req.auth.user.id,req.params.id)));
+ app.get('/api/teams/:id/invites/:invite/link',session,async(req,res)=>{const {token}=await repo.invitationLink(req.auth.user.id,req.params.id,req.params.invite);res.json({url:config.origin+'/join#invite='+token});});
+ app.put('/api/teams/:id/invites/:invite/link',session,mutation,async(req,res)=>{let parsed;try{parsed=new URL(req.body?.url);if(parsed.origin!==config.origin||parsed.pathname!=='/join')throw Error();}catch{throw new HttpError(400,'Paste the original invitation URL for this website.');}const token=parsed.hash.match(/^#invite=([A-Za-z0-9_-]{43})$/)?.[1];if(!token)throw new HttpError(400,'Paste the full invitation URL including #invite=.');await repo.invitationLink(req.auth.user.id,req.params.id,req.params.invite,token);res.json({url:config.origin+'/join#invite='+token});});
  app.post('/api/teams/:id/invites',session,mutation,async(req,res)=>{const result=await repo.invite(req.auth.user.id,req.params.id,req.body.email,req.body.role,req.body.mode||'email',req.body.hours,req.body.maxUses);const {token,...metadata}=result;res.status(201).json({...metadata,url:config.origin+'/join#invite='+token});});
  app.post('/api/invites/accept',session,mutation,async(req,res)=>res.json(await repo.accept(req.auth.user.id,req.body.token)));
  app.delete('/api/teams/:id/invites/:invite',session,mutation,async(req,res)=>{await repo.revokeInvite(req.auth.user.id,req.params.id,req.params.invite);res.sendStatus(204);});
