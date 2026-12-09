@@ -55,7 +55,7 @@ export function createApp({config,repo,authentication,authHandler,calendar,sheet
  app.get('/api/teams/:id/work/:task/pdfs/:file',session,async(req,res)=>teamFiles.download(req.auth.user.id,req.params.id,req.params.task,req.params.file,req,res,req.query.preview==='1'));
  app.delete('/api/teams/:id/work/:task/pdfs/:file',session,mutation,async(req,res)=>{await teamFiles.remove(req.auth.user.id,req.params.id,req.params.task,req.params.file);res.sendStatus(204);});
  app.get('/api/teams/:id/members',session,async(req,res)=>res.json(await repo.members(req.auth.user.id,req.params.id)));
- app.post('/api/teams/:id/invites',session,mutation,async(req,res)=>{const result=await repo.invite(req.auth.user.id,req.params.id,req.body.email,req.body.role,req.body.mode||'email');const {token,...metadata}=result;res.status(201).json({...metadata,url:config.origin+'/join#invite='+token});});
+ app.post('/api/teams/:id/invites',session,mutation,async(req,res)=>{const result=await repo.invite(req.auth.user.id,req.params.id,req.body.email,req.body.role,req.body.mode||'email',req.body.hours,req.body.maxUses);const {token,...metadata}=result;res.status(201).json({...metadata,url:config.origin+'/join#invite='+token});});
  app.post('/api/invites/accept',session,mutation,async(req,res)=>res.json(await repo.accept(req.auth.user.id,req.body.token)));
  app.delete('/api/teams/:id/invites/:invite',session,mutation,async(req,res)=>{await repo.revokeInvite(req.auth.user.id,req.params.id,req.params.invite);res.sendStatus(204);});
  app.patch('/api/teams/:id/members/:member',session,mutation,async(req,res)=>{await repo.changeMember(req.auth.user.id,req.params.id,req.params.member,req.body.role);res.sendStatus(204);});
