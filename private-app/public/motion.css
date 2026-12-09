@@ -34,6 +34,7 @@
 #teamPdfList{min-height:42px}
 @media(max-width:650px){#teamWorkDialog{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}}
 
-/* Wide work rows must stay full-width on press; small-button scaling is too strong here. */
-.team-job-row,.team-job-row:hover,.team-job-row:active{transform:none;transition:background-color 160ms ease,border-color 160ms ease}
-.team-job-row:active{background:var(--hover)}
+/* Wide work rows need a restrained press response instead of small-button scaling. */
+.team-job-row,.team-job-row:hover{transform:scale(1);transition:transform 120ms ease-out,background-color 150ms ease,border-color 150ms ease}
+.team-job-row:active{transform:scale(.996);background:var(--redwash);box-shadow:inset 0 0 0 1px var(--accent-border)}
+@media(prefers-reduced-motion:reduce){.team-job-row:active{transform:none}}
