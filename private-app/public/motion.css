@@ -33,3 +33,7 @@
 #teamWorkDialog.is-work-closing{pointer-events:none}
 #teamPdfList{min-height:42px}
 @media(max-width:650px){#teamWorkDialog{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}}
+
+/* Wide work rows must stay full-width on press; small-button scaling is too strong here. */
+.team-job-row,.team-job-row:hover,.team-job-row:active{transform:none;transition:background-color 160ms ease,border-color 160ms ease}
+.team-job-row:active{background:var(--hover)}
