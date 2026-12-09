@@ -1,5 +1,5 @@
 const cloud={base:structuredClone(cloudBootstrap),timer:null,busy:false,pending:false,blocked:false};
-const personalDraft=()=>{const n=normalizeWorkspace(state);return {tasks:n.tasks,events:n.events,notes:n.notes,categories:n.categories,theme:n.theme,dashboardMode:n.dashboardMode,categoryFilter:n.categoryFilter};};
+const personalDraft=()=>{const n=normalizeWorkspace(state);return {tasks:n.tasks,events:n.events,notes:n.notes,wishlist:n.wishlist,categories:n.categories,theme:n.theme,dashboardMode:n.dashboardMode,categoryFilter:n.categoryFilter};};
 const snapshotDraft=()=>({personal:cloud.base.isOwner?{data:personalDraft()}:null,teams:state.teams.map(data=>({id:data.id,data}))});
 async function cloudRequest(url,method='GET',data){const response=await fetch(url,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':cloudBootstrap.csrf},body:data===undefined?undefined:JSON.stringify(data)});if(response.status===401){location.replace('/login');throw Error('Session locked');}const result=response.status===204?null:await response.json();if(!response.ok){const error=Error(result.error||'Could not save');error.status=response.status;throw error;}return result;}
 function syncLabel(text){$('saveState').textContent=text;document.querySelector('.storage-hint').textContent=text;}

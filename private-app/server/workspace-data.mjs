@@ -8,7 +8,7 @@ function workspaceTeamLogo(value){
  const valid=match[1]==='png'?bytes.startsWith('\x89PNG\r\n\x1a\n'):match[1]==='jpeg'?bytes.startsWith('\xff\xd8\xff'):bytes.startsWith('RIFF')&&bytes.slice(8,12)==='WEBP';
  if(!valid)throw Error('Invalid team logo.');return value;
 }
-function emptyWorkspace(){return {schemaVersion:1,tasks:[],events:[],notes:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
+function emptyWorkspace(){return {schemaVersion:1,tasks:[],events:[],notes:[],wishlist:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
 function workspaceDate(value,optional=false){
  if(optional&&(value===''||value==null))return '';
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error('A deadline or payment date is invalid.');
@@ -97,6 +97,7 @@ function normalizeWorkspace(raw){
   return {id:workspaceId(e.id),title:workspaceText(e.title,150,true).trim(),date:workspaceDate(e.date),time,duration,location:workspaceText(e.location,250),notes:workspaceText(e.notes,20000),completed:e.completed===true,archived:e.archived===true,...(e.recurrence?{recurrence:workspaceRecurrence(e.recurrence,workspaceDate(e.date)),color:workspaceColor(e.color||'#668ddd')}:{ }),...(reminder?{reminder}:{})};
  }));
  if(result.events.filter(e=>e.recurrence).length>50||result.events.reduce((n,e)=>n+(e.recurrence?classOccurrences(e).length:1),0)>5000)throw Error('Too many calendar occurrences. Use a shorter class date range.');
+ result.wishlist=workspaceUnique(workspaceList(raw.wishlist,1000).map(item=>({id:workspaceId(item?.id),title:workspaceText(item?.title,150,true).trim(),price:item?.price==null||item.price===''?null:workspaceAmount(item.price),url:item?.url?workspaceLink(workspaceText(item.url,2000)):'',notes:workspaceText(item?.notes,5000),priority:['high','normal','low'].includes(item?.priority)?item.priority:'normal',acquired:item?.acquired===true,updatedAt:workspaceTimestamp(item?.updatedAt)})));
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
   id:workspaceId(team.id),name:workspaceText(team.name,80,true),logo:workspaceTeamLogo(team.logo),logoLight:workspaceTeamLogo(team.logoLight),logoScale:workspaceTeamLogoScale(team.logoScale),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
