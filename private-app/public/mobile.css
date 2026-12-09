@@ -63,3 +63,19 @@
 @media(max-width:360px){body:not(.display-focus) aside{padding-left:12px;padding-right:12px;gap:6px}body:not(.display-focus) aside .brand{width:120px}aside .side-bottom #lockWorkspace{font-size:11px;padding:9px 6px;gap:5px}.view-switcher button{font-size:11px;gap:4px}.view-switcher svg{width:14px;height:14px}.heading-actions #add{padding:11px 12px}}
 
 @media(max-width:360px){.digest-signals{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}.digest-signals button{justify-content:flex-start;text-align:left}.digest-signals b{font-size:20px}}
+
+/* iOS date/time controls have a locale-dependent intrinsic width (including Buddhist years). */
+@media(max-width:650px){
+ dialog .form-grid{grid-template-columns:minmax(0,1fr);gap:0}
+ dialog :is(form,fieldset,label,.form-grid,.reminder-fields,.custom-select-shell){min-width:0;max-width:100%}
+ dialog .form-grid>label{min-width:0;width:100%}
+ dialog .reminder-fields{grid-template-columns:minmax(0,1fr);gap:0}
+ dialog .reminder-fields .custom-select-shell,dialog .reminder-fields .custom-select-trigger{width:100%;min-width:0;max-width:100%}
+ dialog input:is([type=date],[type=time],[type=month],[type=datetime-local]){display:block;-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;text-align:left;padding:11px 12px;overflow:hidden}
+ dialog input::-webkit-date-and-time-value{text-align:left;min-height:1.4em}
+ dialog input::-webkit-datetime-edit{min-width:0;padding:0}
+ dialog input::-webkit-datetime-edit-fields-wrapper{min-width:0;padding:0}
+ dialog .calendar-checkbox{justify-content:flex-start;min-height:44px}
+}
+
+@media(max-width:650px){dialog .form-grid .custom-select-shell,dialog .form-grid .custom-select-trigger{width:100%;min-width:0;max-width:100%}dialog input:is([type=date],[type=time],[type=month],[type=datetime-local]):disabled{opacity:.55}}
