@@ -25,7 +25,7 @@ function renderReminders(){
  const owner=cloud.base.isOwner,entries=owner?reminderEntries():[],due=entries.filter(t=>t.alarmAt<=Date.now());
  $('openReminders').hidden=!owner;$('reminderCount').textContent=due.length?'· '+due.length:'';
  reminderBanner.hidden=!due.length;
- reminderBanner.textContent=due.length+' reminder'+(due.length===1?'':'s')+' ready · Review →';
+ reminderBanner.textContent=due.length+' reminder'+(due.length===1?'':'s')+' ready · Review';
  const signature=JSON.stringify(entries.map(t=>[t.id,t.milestoneId,t.name,t.due,t.reminder,t.alarmAt<=Date.now()]));
  if(signature!==lastReminderList){
   lastReminderList=signature;
