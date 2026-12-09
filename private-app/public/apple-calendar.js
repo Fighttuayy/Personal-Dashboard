@@ -13,7 +13,7 @@ function buildAppleCalendar(tasks,labels,stamp=new Date(),events=[]){
   lines.push('BEGIN:VEVENT','UID:'+calendarText(encodeURIComponent(t.kind==='personal'?JSON.stringify(['personal-event',t.id]):t.milestoneId ? JSON.stringify([t.id,t.milestoneId]) : t.id))+'@fortor.local','DTSTAMP:'+utc);
   if(start!==null)lines.push('DTSTART:'+format(start),'DTEND:'+format(start+(t.kind==='personal'?t.duration*60000:1800000)));
   else lines.push('DTSTART;VALUE=DATE:'+t.due.replace(/-/g,''),'DTEND;VALUE=DATE:'+iso(d).replace(/-/g,''));
-  lines.push('SUMMARY:'+calendarText((t.status==='เสร็จแล้ว'?'[Done] ':'')+t.name),'DESCRIPTION:'+calendarText('Type: '+(labels[t.category]||'Unassigned')+'\nStatus: '+(statusLabels[t.status]||t.status)),'TRANSP:TRANSPARENT','STATUS:CONFIRMED');
+  lines.push('SUMMARY:'+calendarText((t.status==='เสร็จแล้ว'?'[Done] ':'')+t.name),'DESCRIPTION:'+calendarText('Type: '+(t.seriesId?'Class':labels[t.category]||'Unassigned')+'\nStatus: '+(statusLabels[t.status]||t.status)),'TRANSP:TRANSPARENT','STATUS:CONFIRMED');
   if(t.reminder&&t.status!=='เสร็จแล้ว')lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Work reminder','TRIGGER;VALUE=DATE-TIME:'+format(reminderInstant(t)),'END:VALARM');
   lines.push('END:VEVENT');
  }

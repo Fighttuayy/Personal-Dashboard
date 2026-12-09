@@ -174,7 +174,7 @@ function renderCalendar(){
   byDate.get(entry.due).push(entry);
  }
  for(const list of byDate.values())list.sort((a,b)=>(a.time||'').localeCompare(b.time||''));
- const eventButton=entry=>entry.kind==='personal'?'<button type="button" class="cal-task cal-personal '+(entry.completed?'cal-event-done':'')+'" data-personal-event="'+esc(entry.id)+'" title="'+esc(entry.name)+'">'+esc(entry.time?entry.time+' · ':'')+esc(entry.name)+'</button>':'<button type="button" class="cal-task '+(entry.milestoneId?'cal-milestone':'')+'" style="'+categoryStyle(entry.category)+'" data-id="'+esc(entry.id)+'" title="'+esc(entry.name)+'">'+esc(entry.name)+'</button>';
+ const eventButton=entry=>entry.kind==='personal'?'<button type="button" class="cal-task cal-personal '+(entry.seriesId?'cal-class ':'')+(entry.completed?'cal-event-done':'')+'" '+(entry.seriesId?'data-class-series="'+esc(entry.seriesId)+'" data-class-date="'+esc(entry.occurrenceDate)+'" style="--type-color:'+esc(entry.color)+';--type-rgb:'+esc([1,3,5].map(i=>parseInt(entry.color.slice(i,i+2),16)).join(','))+'"':'data-personal-event="'+esc(entry.id)+'"')+' title="'+esc(entry.name)+'">'+esc(entry.time?entry.time+' · ':'')+esc(entry.name)+'</button>':'<button type="button" class="cal-task '+(entry.milestoneId?'cal-milestone':'')+'" style="'+categoryStyle(entry.category)+'" data-id="'+esc(entry.id)+'" title="'+esc(entry.name)+'">'+esc(entry.name)+'</button>';
  $('monthTitle').textContent=calendarDate.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
  let grid=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(day=>'<div class="weekday">'+day+'</div>').join('');
  let agenda='';
@@ -191,7 +191,7 @@ function renderCalendar(){
  }
  $('calendar').innerHTML=grid;
  $('mobileAgenda').innerHTML=agenda||'<p class="empty">No plans this month. Add an event or choose a date.</p>';
- $('calendarLegend').innerHTML=state.categories.filter(c=>state.categoryFilter==='all'||c.id===state.categoryFilter).map(c=>typeBadge({category:c.id})).join('')+'<span class="type-tag cal-personal-key">Personal plans</span>';
+ $('calendarLegend').innerHTML=state.categories.filter(c=>state.categoryFilter==='all'||c.id===state.categoryFilter).map(c=>typeBadge({category:c.id})).join('')+'<span class="type-tag cal-personal-key">Personal plans</span><span class="type-tag cal-class-key">Classes</span>';
 }
 function updatePaymentFields() {
  const task = state.tasks.find(t => t.id === editing);

@@ -11,7 +11,7 @@ function updateEventTimeFields(){
 }
 function openPersonalEvent(id,date){
  if(!cloud.base.isOwner)return;
- const event=state.events.find(e=>e.id===id);editingPersonalEvent=event?.id||null;
+ const event=state.events.find(e=>e.id===id);if(event?.recurrence){openClassSchedule(event.id);return;}editingPersonalEvent=event?.id||null;
  $('personalEventForm').reset();$('personalEventHeading').textContent=event?'Event details':'New event';
  $('eventTitle').value=event?.title||'';$('eventDate').value=event?.date||date||iso(new Date());
  $('eventAllDay').checked=!event?.time;$('eventTime').value=event?.time||'09:00';$('eventDuration').value=String(event?.duration||60);

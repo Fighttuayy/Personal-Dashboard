@@ -38,7 +38,8 @@ function renderReminders(){
 $('remindersList').onclick=event=>{
  const button=event.target.closest('button');if(!button)return;
  const entry=reminderEntries()[Number(button.dataset.reminderOpen??button.dataset.reminderDismiss)];if(!entry)return;
- if(button.hasAttribute('data-reminder-open')){reminderDialog.close();if(entry.kind==='personal')openPersonalEvent(entry.id);else openEditor(entry.id);return;}
+ if(button.hasAttribute('data-reminder-open')){reminderDialog.close();if(entry.seriesId)openClassOccurrence(entry.seriesId,entry.occurrenceDate);else if(entry.kind==='personal')openPersonalEvent(entry.id);else openEditor(entry.id);return;}
+ if(entry.seriesId){dismissClassReminder(entry);save();renderReminders();return;}
  const task=entry.kind==='personal'?state.events.find(e=>e.id===entry.id):state.tasks.find(t=>t.id===entry.id),target=entry.milestoneId?task.milestones.find(m=>m.id===entry.milestoneId):task;
  target.reminder.acknowledgedAt=new Date().toISOString();save();renderReminders();
 };

@@ -41,7 +41,30 @@ function taskCalendarEntries(task){
   ...task, due:milestone.due, name:milestone.name+' · '+task.name, milestoneId:milestone.id,reminder:milestone.reminder
  }))];
 }
-function personalCalendarEntries(events=[],includeCompleted=false){return events.filter(e=>(includeCompleted||!e.completed)&&!e.archived).map(e=>({...e,name:e.title,due:e.date,status:e.completed?'เสร็จแล้ว':'ยังไม่เริ่ม',kind:'personal'}));}
+function classDateMatches(series,date){return date>=series.date&&date<=series.recurrence.until&&series.recurrence.weekdays.includes(new Date(date+'T12:00:00Z').getUTCDay());}
+function classOccurrences(series,includeSkipped=false){
+ if(!series.recurrence||series.archived)return [];
+ const result=[],exceptions=new Map(series.recurrence.exceptions.map(e=>[e.id,e])),excluded=new Set(series.recurrence.excludedDates);
+ for(let d=new Date(series.date+'T12:00:00Z'),end=Date.parse(series.recurrence.until+'T12:00:00Z');d.getTime()<=end;d.setUTCDate(d.getUTCDate()+1)){
+  const original=d.toISOString().slice(0,10);if(!classDateMatches(series,original))continue;
+  const change=exceptions.get(original),skipped=change?.cancelled===true||(!change&&excluded.has(original));if(skipped&&!includeSkipped)continue;
+  const time=change?.time??series.time,reminder=change&&Object.hasOwn(change,'reminder')?change.reminder:series.reminder;
+  result.push({...series,...change,id:'class_'+series.id+'_'+original,seriesId:series.id,occurrenceDate:original,date:change?.date||original,time,reminder:reminder?{...reminder,time}:undefined,skipped,completed:change?.completed===true,recurrence:undefined});
+ }
+ return result;
+}
+function personalCalendarEntries(events=[],includeCompleted=false){return events.filter(e=>!e.archived).flatMap(e=>e.recurrence?classOccurrences(e):[e]).filter(e=>includeCompleted||!e.completed).map(e=>({...e,name:e.title,due:e.date,status:e.completed?'เสร็จแล้ว':'ยังไม่เริ่ม',kind:'personal'}));}
+function workspaceRecurrence(value,start){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('A class schedule is invalid.');
+ const until=workspaceDate(value.until),span=(Date.parse(until+'T12:00:00Z')-Date.parse(start+'T12:00:00Z'))/86400000;
+ if(span<0||span>366)throw Error('Choose a class date range of up to one year.');
+ const weekdays=[...new Set(workspaceList(value.weekdays,7))].sort();if(!weekdays.length||weekdays.some(d=>!Number.isInteger(d)||d<0||d>6))throw Error('Choose at least one class day.');
+ const excludedDates=[...new Set(workspaceList(value.excludedDates,366).map(d=>workspaceDate(d)))].sort();
+ const exceptions=workspaceUnique(workspaceList(value.exceptions,400).map(e=>{
+  const time=workspaceTime(e?.time),duration=e?.duration;if(!time||!Number.isInteger(duration)||duration<1||duration>720)throw Error('A class time is invalid.');
+  return {id:workspaceDate(e?.id),date:workspaceDate(e?.date),time,duration,location:workspaceText(e?.location,250),cancelled:e?.cancelled===true,completed:e?.completed===true,...(Object.hasOwn(e,'reminder')?{reminder:e.reminder===null?null:workspaceReminder(e.reminder)}:{})};
+ }));return {until,weekdays,excludedDates,exceptions};
+}
 function workspaceTime(value){if(value===''||value==null)return '';if(typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))throw Error('An event time is invalid.');return value;}
 function workspaceTeamLink(link){const type=['slides','delivery','reference','files','other'].includes(link?.type)?link.type:'other';return {id:workspaceId(link?.id),title:workspaceText(link?.title,150,true),url:workspaceLink(link?.url),type};}
 function workspaceTeamTask(task){return {id:workspaceId(task.id),title:workspaceText(task.title,150,true),due:workspaceDate(task.due),status:workspaceStatus(task.status),assignee:workspaceText(task.assignee,80),description:workspaceText(task.description,5000),milestones:workspaceUnique(workspaceList(task.milestones,200).map(m=>({id:workspaceId(m?.id),title:workspaceText(m?.title,150,true),due:workspaceDate(m?.due),done:m?.done===true}))),notes:workspaceUnique(workspaceList(task.notes,200).map(note=>({id:workspaceId(note?.id),title:workspaceText(note?.title,150,true),body:workspaceText(note?.body,20000)}))),songs:workspaceUnique(workspaceList(task.songs,200).map(song=>({id:workspaceId(song?.id),title:workspaceText(song?.title,150,true),assignee:workspaceText(song?.assignee,80),status:workspaceStatus(song?.status||'ยังไม่เริ่ม'),due:workspaceDate(song?.due,true),stage:workspaceText(song?.stage,80),notes:workspaceText(song?.notes,5000)}))),checklist:workspaceUnique(workspaceList(task.checklist,200).map(check=>({id:workspaceId(check?.id),title:workspaceText(check?.title,250,true),done:check?.done===true,assignee:workspaceText(check?.assignee,80)}))),links:workspaceUnique(workspaceList(task.links,100).map(workspaceTeamLink))};}
@@ -68,11 +91,12 @@ function normalizeWorkspace(raw){
  }));
  result.events=workspaceUnique(workspaceList(raw.events).map(e=>{
   const time=workspaceTime(e.time),duration=e.duration??60;
-  if(![15,30,60,90,120,180,240,480].includes(duration))throw Error('An event duration is invalid.');
+  if(e.recurrence?(!time||!Number.isInteger(duration)||duration<1||duration>720):![15,30,60,90,120,180,240,480].includes(duration))throw Error('An event duration is invalid.');
   const reminder=e.reminder==null?undefined:workspaceReminder(e.reminder);
   if(time&&reminder)reminder.time=time;
-  return {id:workspaceId(e.id),title:workspaceText(e.title,150,true).trim(),date:workspaceDate(e.date),time,duration,location:workspaceText(e.location,250),notes:workspaceText(e.notes,20000),completed:e.completed===true,archived:e.archived===true,...(reminder?{reminder}:{})};
+  return {id:workspaceId(e.id),title:workspaceText(e.title,150,true).trim(),date:workspaceDate(e.date),time,duration,location:workspaceText(e.location,250),notes:workspaceText(e.notes,20000),completed:e.completed===true,archived:e.archived===true,...(e.recurrence?{recurrence:workspaceRecurrence(e.recurrence,workspaceDate(e.date)),color:workspaceColor(e.color||'#668ddd')}:{ }),...(reminder?{reminder}:{})};
  }));
+ if(result.events.filter(e=>e.recurrence).length>50||result.events.reduce((n,e)=>n+(e.recurrence?classOccurrences(e).length:1),0)>5000)throw Error('Too many calendar occurrences. Use a shorter class date range.');
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
   id:workspaceId(team.id),name:workspaceText(team.name,80,true),logo:workspaceTeamLogo(team.logo),logoLight:workspaceTeamLogo(team.logoLight),logoScale:workspaceTeamLogoScale(team.logoScale),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
@@ -87,4 +111,4 @@ function normalizeWorkspace(raw){
  return result;
 }
 
-export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries,reminderInstant,personalCalendarEntries};
+export {emptyWorkspace,normalizeWorkspace,workspaceDate,workspaceId,taskCalendarEntries,reminderInstant,personalCalendarEntries,classDateMatches,classOccurrences};
