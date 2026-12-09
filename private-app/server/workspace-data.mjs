@@ -1,3 +1,12 @@
+function workspaceTeamLogo(value){
+ if(value===undefined||value===null||value==='')return '';
+ if(typeof value!=='string'||value.length>175000)throw Error('Choose a smaller team logo.');
+ const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);if(!match)throw Error('Team logos must be PNG, JPEG or WebP images.');
+ let bytes;try{bytes=atob(match[2]);}catch{throw Error('Invalid team logo.');}
+ if(bytes.length>131072)throw Error('Choose a smaller team logo.');
+ const valid=match[1]==='png'?bytes.startsWith('\x89PNG\r\n\x1a\n'):match[1]==='jpeg'?bytes.startsWith('\xff\xd8\xff'):bytes.startsWith('RIFF')&&bytes.slice(8,12)==='WEBP';
+ if(!valid)throw Error('Invalid team logo.');return value;
+}
 function emptyWorkspace(){return {schemaVersion:1,tasks:[],events:[],notes:[],teams:[],categories:[{id:'freelance',name:'Freelance'},{id:'university',name:'University'}],categoryFilter:'all',theme:'dark',dashboardMode:'standard'};}
 function workspaceDate(value,optional=false){
  if(optional&&(value===''||value==null))return '';
@@ -65,7 +74,7 @@ function normalizeWorkspace(raw){
  }));
  result.notes=workspaceUnique(workspaceList(raw.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,120,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{}),updatedAt:workspaceTimestamp(n.updatedAt)})));
  result.teams=workspaceUnique(workspaceList(raw.teams,500).map(team=>({
-  id:workspaceId(team.id),name:workspaceText(team.name,80,true),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
+  id:workspaceId(team.id),name:workspaceText(team.name,80,true),logo:workspaceTeamLogo(team.logo),description:workspaceText(team.description,1000),updatedAt:workspaceTimestamp(team.updatedAt),
   tasks:workspaceUnique(workspaceList(team.tasks).map(workspaceTeamTask)),
   notes:workspaceUnique(workspaceList(team.notes).map(n=>({id:workspaceId(n.id),title:workspaceText(n.title,150,true),body:workspaceText(n.body,20000),...(n.bodyFormat==='markdown'?{bodyFormat:'markdown'}:{})}))),
   links:workspaceUnique(workspaceList(team.links).map(l=>({id:workspaceId(l.id),title:workspaceText(l.title,150,true),url:workspaceLink(l.url)})))
