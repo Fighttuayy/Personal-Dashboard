@@ -24,3 +24,12 @@
  @keyframes surface-menu-exit{to{opacity:0;transform:translate3d(0,-3px,0) scale(.985)}}
  @keyframes surface-disclosure{from{opacity:0;transform:translate3d(0,-4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 }
+
+/* Keep the work frame stable while attachments arrive; animate from its source row. */
+#teamWorkDialog{height:min(820px,calc(100dvh - 40px));max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#teamWorkDialog[data-work-motion]{transition:none;animation:none;opacity:1;transform:none}
+#teamWorkDialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(4,1,4,.65)}
+#teamWorkDialog.is-work-closing::backdrop{opacity:0}
+#teamWorkDialog.is-work-closing{pointer-events:none}
+#teamPdfList{min-height:42px}
+@media(max-width:650px){#teamWorkDialog{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}}
