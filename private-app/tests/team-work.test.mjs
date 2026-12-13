@@ -17,7 +17,7 @@ test('editors persist independent songs, viewers cannot write, and old tabs cann
  assert.equal(row.data.tasks[0].songs[0].status,'รอตรวจ');assert.equal(row.data.tasks[0].songs[1].assignee,'B');assert.equal(row.data.tasks[0].checklist[0].done,true);assert.equal(row.data.tasks[0].milestones[0].done,true);
  await assert.rejects(repo.putTeam('viewer',team.id,row.version,changed),/read-only/);
  const legacy=structuredClone(changed);for(const field of ['songs','links','checklist','description','notes','milestones'])delete legacy.tasks[0][field];row=await repo.putTeam('editor',team.id,row.version,legacy);assert.equal(row.data.tasks[0].notes[0].body,work.notes[0].body);assert.equal(row.data.tasks[0].songs.length,2);assert.equal(row.data.tasks[0].checklist[0].done,true);
- assert.equal((await repo.getTeam('viewer',team.id)).data.tasks[0].links.length,2);
+ assert.equal((await repo.getTeam('viewer',team.id)).data.tasks[0].links.length,2);const oldVersion=row.version;const ordered=structuredClone(row.data);ordered.tasks[0].links.reverse();row=await repo.putTeam('editor',team.id,row.version,ordered);assert.deepEqual((await repo.getTeam('viewer',team.id)).data.tasks[0].links.map(l=>l.id),['delivery','slides']);await assert.rejects(repo.putTeam('viewer',team.id,row.version,ordered),/read-only/);await assert.rejects(repo.putTeam('editor',team.id,oldVersion,ordered),e=>e.status===409);assert.equal(row.data.tasks[0].links[1].url,work.links[0].url);
  assert.equal((await repo.bootstrap({id:'viewer'})).personal,null);await db.close();
 });
 test('team exports include per-work songs, checklist and links without private workspace values',()=>{
