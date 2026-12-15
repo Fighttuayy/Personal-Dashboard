@@ -12,4 +12,13 @@
   return {value:structuredClone(local),conflicts:[path]};
  }
  root.mergeWorkspace=merge;
+ root.mergeScopedTeam=function(base,local,remote,role){
+  if(role==='owner')return merge(base,local,remote);
+  const allowed=new Map(remote.tasks.map(t=>[t.id,t])),known=new Set(base.tasks.map(t=>t.id));
+  const draft={...local,tasks:local.tasks.filter(t=>allowed.has(t.id)||!known.has(t.id))},result=merge(base,draft,remote);
+  result.value.tasks=result.value.tasks.filter(t=>allowed.has(t.id)||!known.has(t.id));
+  for(const task of result.value.tasks){const fresh=allowed.get(task.id);if(fresh){delete task.access;if(Object.hasOwn(fresh,'access'))task.access=structuredClone(fresh.access);}}
+  result.conflicts=result.conflicts.filter(path=>!base.tasks.some(t=>{const prefix='/tasks/'+t.id;return (!allowed.has(t.id)&&(path===prefix||path.startsWith(prefix+'/')))||path===prefix+'/access'||path.startsWith(prefix+'/access/');}));
+  return result;
+ };
 })(globalThis);
